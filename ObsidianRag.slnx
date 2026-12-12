@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ObsidianRag.Server/ObsidianRag.Server.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ObsidianRag.Tests/ObsidianRag.Tests.csproj" />
+  </Folder>
+</Solution>
