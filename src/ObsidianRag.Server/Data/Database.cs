@@ -65,6 +65,20 @@ public sealed class SchemaMigrator(NpgsqlDataSource db, IOptions<EmbeddingOption
                     "Drop the chunks table (DROP TABLE chunks; UPDATE sync_state SET last_sha = NULL;) to reindex with the new model.");
 
             await conn.ExecuteAsync(Schema.Replace("{DIMS}", dims.ToString()));
+
+            // Vectors from different models (e.g. fake -> openai) are not comparable, and chunks reuse vectors by
+            // content hash, so a model change must start the index over.
+            var options = embeddings.Value;
+            var model = $"{options.Provider}|{options.BaseUrl}|{options.Model}|{dims}".ToLowerInvariant();
+            var storedModel = await conn.ExecuteScalarAsync<string?>("SELECT embedding_model FROM sync_state WHERE id = 1");
+            if (storedModel is not null && storedModel != model)
+            {
+                logger.LogWarning("Embedding model changed ({Old} -> {New}); clearing the index for a full reindex", storedModel, model);
+                await conn.ExecuteAsync("TRUNCATE notes CASCADE; UPDATE sync_state SET last_sha = NULL WHERE id = 1");
+            }
+            if (storedModel != model)
+                await conn.ExecuteAsync("UPDATE sync_state SET embedding_model = @model WHERE id = 1", new { model });
+
             logger.LogInformation("Database schema ready ({Dims}-dimension embeddings)", dims);
         }
         finally
@@ -120,6 +134,7 @@ public sealed class SchemaMigrator(NpgsqlDataSource db, IOptions<EmbeddingOption
             last_error     text,
             last_error_at  timestamptz
         );
+        ALTER TABLE sync_state ADD COLUMN IF NOT EXISTS embedding_model text;
         INSERT INTO sync_state (id) VALUES (1) ON CONFLICT DO NOTHING;
 
         CREATE TABLE IF NOT EXISTS api_tokens (

@@ -22,6 +22,15 @@ public sealed class GitRepository(IOptions<VaultOptions> options, ILogger<GitRep
         if (string.IsNullOrWhiteSpace(_options.RepoUrl))
             throw new InvalidOperationException("Vault:RepoUrl is not configured.");
 
+        if (Directory.Exists(Path.Combine(WorkTree, ".git")) &&
+            (await RunAsync(ct, ["remote", "get-url", "origin"])).Trim() != _options.RepoUrl)
+        {
+            // Vault:RepoUrl changed: start over from a fresh clone. The old last_sha will not exist in it,
+            // so the indexer runs a full sync and drops the notes of the previous repository.
+            logger.LogWarning("Vault:RepoUrl changed; replacing the clone in {Path}", WorkTree);
+            ClearWorkTree();
+        }
+
         if (!Directory.Exists(Path.Combine(WorkTree, ".git")))
         {
             Directory.CreateDirectory(WorkTree);
@@ -96,6 +105,16 @@ public sealed class GitRepository(IOptions<VaultOptions> options, ILogger<GitRep
             }
         }
         return changes;
+    }
+
+    /// <summary>Empties the clone folder but keeps the folder itself, which may be a volume mount point.</summary>
+    private void ClearWorkTree()
+    {
+        var root = new DirectoryInfo(WorkTree);
+        foreach (var file in root.EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 }))
+            file.Attributes = FileAttributes.Normal;
+        foreach (var dir in root.EnumerateDirectories()) dir.Delete(recursive: true);
+        foreach (var file in root.EnumerateFiles()) file.Delete();
     }
 
     private string[] AuthArgs(string[] args)
