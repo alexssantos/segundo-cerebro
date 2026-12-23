@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arquitetura do segundo cérebro</title>
+<meta name="claude:search" content="Diagrama interativo da arquitetura de um RAG pessoal sobre um vault Obsidian: GitHub, servidor MCP em .NET no Railway, Postgres com pgvector e agentes de IA. Alterne entre caixas e ícones, destaque um fluxo de dados ou um conceito de AI Engineer (RAG, MCP, memória, skills) e clique nos componentes para ver badges e detalhes. Faixa verde-menta e bolinhas coloridas no mapa. Também serve como mapa de estudos e documento de design de sistema.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#000);--ink:light-dark(#0b0b10,#f4f4f5);--mut:light-dark(#5b5b66,#a1a1aa);
+--line:light-dark(#d4d4d8,#3f3f46);--card:light-dark(#fff,#0c0c0e);--soft:light-dark(#f4f4f5,#141417);
+--acc:light-dark(#0a7a4a,#b8f5d0);--fbg:light-dark(#b8f5d0,#000);--fink:light-dark(#0b0b10,#b8f5d0);
+--mint:light-dark(#b8f5d0,#1d5a3b);--warn:light-dark(#b42318,#ff8a7a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,52px);font-weight:700}
+h2{font-size:clamp(24px,3vw,34px);font-weight:700;margin-bottom:20px}
+h3{font-size:19px;font-weight:700;margin-bottom:6px}
+p{margin:0 0 12px;max-width:68ch}
+code{font-size:.9em;overflow-wrap:anywhere;background:var(--soft);padding:1px 5px;border-radius:4px}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--fbg);color:var(--fink)}
+header .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:32px;align-items:end}
+header p{color:var(--fink);opacity:.85;font-size:17px;margin-top:14px}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 28px}
+.fig b{display:block;font:700 clamp(30px,4vw,44px)/1 "Space Grotesk",sans-serif}
+.fig span{font-size:14px}
+.note{font-size:13px;color:var(--mut)}
+header .note{color:var(--fink);opacity:.75;grid-column:1/-1;margin:0}
+nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}
+nav span{font-weight:600;margin-right:4px}
+.grp{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.grp+.grp{margin-left:auto}
+@media(max-width:900px){.grp+.grp{margin-left:0}}
+button{font:500 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,.n:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start}
+.dia{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+svg{display:block;width:100%;min-width:820px;height:auto}
+.z{fill:var(--soft);stroke:none}
+.zl{fill:var(--mut);font:600 13px Inter,sans-serif}
+.box{fill:none;stroke:var(--line);stroke-width:1.5;stroke-dasharray:4 4}
+.bl{fill:var(--ink);font:700 13px "Space Grotesk",sans-serif}
+.n{cursor:pointer;transition:opacity .2s}
+.n .b{fill:var(--card);stroke:var(--ink);stroke-width:1.3}
+.n.pend .b{stroke-dasharray:5 4;stroke:var(--mut)}
+.hit{fill:transparent}
+.cd{fill:var(--c);stroke:var(--card);stroke-width:1.5}
+.cd.on{r:8.5px}
+.legend{display:flex;flex-wrap:wrap;gap:2px 0;align-items:center;margin-top:10px;font-size:13px;color:var(--mut)}
+.legend>span{margin-right:4px}
+.bd{display:inline-flex;align-items:center;gap:7px;font:600 14px Inter,sans-serif;min-height:0;padding:4px 11px;border-radius:999px;border:1px solid var(--c);background:color-mix(in srgb,var(--c) 14%,var(--card));color:var(--ink)}
+.bd i{width:11px;height:11px;border-radius:50%;background:var(--c);flex:none}
+.legend .bd{font-size:13px;font-weight:500;gap:5px;min-height:30px;padding:0 6px;border-color:transparent;background:none;color:var(--mut)}
+.legend .bd i{width:9px;height:9px}
+.legend .bd:hover{color:var(--ink);background:var(--soft)}
+.legend .bd[aria-pressed=true]{background:var(--soft);color:var(--ink);border-color:var(--c)}
+.learn{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
+.learn h4{font:700 16px "Space Grotesk",Inter,sans-serif;margin:0 0 10px}
+.learn p{font-size:15px;margin:5px 0 14px}
+.go{display:block;width:100%;text-align:left;border-radius:10px;padding:9px 12px;margin-bottom:8px;font-size:14px;line-height:1.4}
+.go b{display:block}.go span{color:var(--mut)}
+.ic *{fill:var(--card);stroke:var(--ink);stroke-width:1.3;stroke-linejoin:round;stroke-linecap:round}
+.ic .o{fill:none}.ic .k{fill:var(--ink);stroke:none}.ic .m{fill:var(--mint)}
+.n.pend .ic *{stroke:var(--mut)}.n.pend .ic .x{stroke-dasharray:2.4 1.8}
+.n .t{fill:var(--ink);font:700 13px "Space Grotesk",sans-serif}
+.n .s{fill:var(--mut);font:11.5px Inter,sans-serif}
+.n:hover .b,.n.sel .b{stroke:var(--acc);stroke-width:2.6}
+.n:hover .ic *,.n.sel .ic *{stroke:var(--acc)}.n:hover .ic .k,.n.sel .ic .k{fill:var(--acc);stroke:none}
+.n.sel .t{fill:var(--acc)}
+.e{fill:none;stroke:var(--mut);stroke-width:1.5;marker-end:url(#a);transition:opacity .2s}
+.e.dash{stroke-dasharray:5 4}
+.e.two{marker-start:url(#as)}
+.el{paint-order:stroke;stroke:var(--soft);stroke-width:4px;fill:var(--mut);font:11.5px Inter,sans-serif;transition:opacity .2s}
+.mk{fill:var(--mut)}.mka{fill:var(--acc)}
+svg.f .dim{opacity:.15}
+svg.f .e.hl{stroke:var(--acc);stroke-width:2.4;marker-end:url(#aa)}
+svg.f .el.hl{fill:var(--acc);font-weight:600}
+.dot{fill:var(--acc)}
+@media (prefers-reduced-motion:reduce){.dot{display:none}}
+aside{border:1px solid var(--line);border-radius:14px;padding:20px;background:var(--card);position:sticky;top:16px}
+aside ol,aside ul{margin:8px 0 0;padding-left:20px}
+aside li{margin-bottom:6px}
+.chip{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px;margin-bottom:10px;background:var(--soft)}
+.row .chip{justify-self:start;margin:0;color:var(--warn);font-size:13px}
+.chip.ok{background:var(--fbg);color:var(--fink);border:1px solid var(--acc)}
+.chip.p{color:var(--warn);border:1px solid currentColor;background:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px 32px}
+.item{border-top:2px solid var(--ink);padding-top:14px}
+.item p{font-size:15px;color:var(--mut);margin:0}
+.todo{display:grid;gap:0}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) 100px;gap:16px;padding:14px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.row b{font-family:"Space Grotesk",sans-serif;font-size:17px}
+.row span{color:var(--mut);font-size:15px}
+.alt{background:var(--soft)}
+footer{font-size:13px;color:var(--mut)}
+@media(max-width:1060px){.stage{grid-template-columns:minmax(0,1fr)}aside{position:static}}
+@media(max-width:760px){header .wrap{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <div>
+      <h1>Como o vault chega aos agentes</h1>
+      <p>O vault Obsidian vai para um repositório Git. No Railway, um servidor .NET indexa as notas no Postgres e responde aos agentes pelo protocolo MCP, com busca híbrida por significado e por palavra.</p>
+    </div>
+    <div class="figs">
+      <div class="fig"><b>6</b><span>ferramentas MCP, só leitura</span></div>
+      <div class="fig"><b>2</b><span>buscas combinadas: vetor e texto</span></div>
+      <div class="fig"><b>3</b><span>fluxos: sincronização, consulta e deploy</span></div>
+      <div class="fig"><b>10</b><span>conceitos de AI Engineer no mapa</span></div>
+    </div>
+  </div>
+</header>
+
+<section class="band" id="diagrama">
+  <div class="wrap">
+    <nav aria-label="Controles do diagrama">
+      <div class="grp" role="group" aria-label="Fluxo">
+        <span>Fluxo:</span>
+        <button id="f-all" data-f="" aria-pressed="true">Tudo</button>
+        <button id="f-sync" data-f="sync" aria-pressed="false">Sincronização</button>
+        <button id="f-query" data-f="query" aria-pressed="false">Consulta</button>
+        <button id="f-deploy" data-f="deploy" aria-pressed="false">Deploy</button>
+      </div>
+      <div class="grp" role="group" aria-label="Ver como">
+        <span>Ver como:</span>
+        <button id="v-box" data-v="box" aria-pressed="true">Caixas</button>
+        <button id="v-icon" data-v="icon" aria-pressed="false">Ícones</button>
+      </div>
+    </nav>
+    <div class="stage">
+      <div>
+      <figure class="dia" style="margin:0">
+        <svg id="svg" viewBox="0 0 1210 640" role="img" aria-label="Diagrama: o vault vai do PC para o GitHub; o rag-server no Railway busca o repositório, indexa no Postgres com embeddings e atende os agentes MCP.">
+          <defs>
+            <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk" d="M0,0L10,5L0,10z"/></marker>
+            <marker id="as" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk" d="M0,0L10,5L0,10z"/></marker>
+            <marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mka" d="M0,0L10,5L0,10z"/></marker>
+          </defs>
+          <g id="zones"></g>
+          <g id="edges"></g>
+          <g id="dots"></g>
+          <g id="nodes"></g>
+        </svg>
+        <figcaption class="note" style="padding:10px 16px;border-top:1px solid var(--line)">Bolinhas coloridas: conceitos de AI Engineer usados no componente.</figcaption>
+      </figure>
+      <div class="legend" id="legend" role="group" aria-label="Conceitos de AI Engineer"></div>
+      </div>
+      <aside id="panel" aria-live="polite">
+        <h3>Escolha um fluxo, um conceito ou um componente</h3>
+        <p class="note">O painel mostra os passos do fluxo, o que estudar em cada conceito ou os detalhes do componente clicado.</p>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="decisoes">
+  <div class="wrap">
+    <h2>Decisões que moldam o desenho</h2>
+    <div class="grid">
+      <div class="item"><h3>Git é a fonte de verdade</h3><p>O servidor nunca escreve no vault. Ele lê o repositório com um token só de leitura e indexa a diferença desde o último commit processado, então qualquer falha se resolve no próximo sync.</p></div>
+      <div class="item"><h3>Busca híbrida</h3><p>Vetores acham pelo significado, entre português e inglês; o texto completo acha nomes exatos e siglas. As duas listas são combinadas por RRF, sem pesos para ajustar.</p></div>
+      <div class="item"><h3>Um token por agente</h3><p>Cada agente recebe o seu token, guardado só como hash SHA-256. Revogar um não afeta os outros.</p></div>
+      <div class="item"><h3>Tudo num serviço só</h3><p>Webhook, fila, indexador e MCP rodam no mesmo processo, com um advisory lock no Postgres para nunca haver dois syncs ao mesmo tempo.</p></div>
+    </div>
+  </div>
+</section>
+
+
+
+
+
+<script>
+{
+const W = 115, H = 46, c1 = 545, c2 = 697, c3 = 845, r1 = 110, r2 = 200, r3 = 290, r4 = 380;
+const N = [
+  {id:'user',x:30,y:45,w:170,h:43,t:'Você',s:['escreve as notas'],f:'sync',
+   d:'Escreve as notas no Obsidian e envia as mudanças pelo git.',li:['Também conversa com os agentes, que consultam o vault por você.']},
+  {id:'vault',x:30,y:110,w:170,h:56,t:'Vault Obsidian',s:['notas em Markdown'],f:'sync',
+   d:'A pasta de notas do Obsidian, que também é um repositório git.',
+   li:['Arquivos de texto simples, legíveis por pessoas e por agentes.','Notas sensíveis e configurações locais ficam fora do git.']},
+  {id:'drive',x:30,y:230,w:170,h:46,t:'Google Drive',s:['cópia da pasta'],f:'',
+   d:'Mantém uma cópia da pasta de notas. Não participa do RAG.',li:[]},
+  {id:'code',x:30,y:380,w:170,h:46,t:'Código do RAG',s:['.NET 10'],f:'deploy',
+   d:'O projeto do servidor e seus testes.',li:['Os testes de unidade rodam antes de cada deploy.']},
+  {id:'repoVault',x:265,y:110,w:202,h:56,t:'Repositório do vault',s:['fonte de verdade'],f:'sync',
+   d:'O repositório que o servidor lê para montar o índice.',li:['O servidor usa um token só de leitura.','O token vai num header HTTP e nunca é gravado em disco.']},
+  {id:'repoCode',x:265,y:480,w:190,h:56,t:'Repositório do código',s:['histórico do servidor'],f:'deploy',
+   d:'O código do servidor, com histórico.',li:['Fica separado do repositório de notas.']},
+  {id:'hooks',x:c1,y:r1,t:'Webhook',s:['assinatura HMAC'],f:'sync',
+   d:'Recebe o aviso de push do GitHub e enfileira uma sincronização.',li:['Só aceita avisos com assinatura HMAC-SHA256 válida.']},
+  {id:'timer',x:c1,y:r2,t:'Timer',s:['a cada 15 min'],f:'sync',
+   d:'Rede de segurança para avisos perdidos.',li:['Enfileira uma sincronização de tempos em tempos.','Também roda quando o serviço inicia.']},
+  {id:'admin',x:c1,y:r3,t:'Administração',s:['acesso restrito'],f:'sync',
+   d:'Operações restritas ao dono do sistema.',li:['Reindexação completa.','Criação e revogação de tokens de agente.','Status da última sincronização.']},
+  {id:'queue',x:c2,y:r1,t:'SyncQueue',s:['agrupa gatilhos'],f:'sync',
+   d:'Uma fila (Channel) que junta gatilhos em sequência.',li:['Dez pushes seguidos viram uma única sincronização.']},
+  {id:'indexer',x:c3,y:r1,t:'VaultIndexer',s:['lock + git diff'],f:'sync',
+   d:'Coordena a sincronização de ponta a ponta.',li:['Pega um advisory lock no Postgres.','Faz git fetch e compara o último commit indexado com o atual.','Processa só o que mudou; refaz tudo na primeira vez.','Só registra o novo commit quando tudo deu certo.']},
+  {id:'volume',x:c2,y:r2,t:'Volume',s:['clone do vault'],f:'sync',
+   d:'Disco persistente do serviço.',li:['Guarda o clone do repositório de notas entre um deploy e outro.']},
+  {id:'parser',x:c3,y:r2,t:'Parser/Chunker',s:['corta por título'],f:'sync',
+   d:'Transforma cada nota alterada em trechos.',li:['Lê frontmatter, tags, wikilinks e título.','Desenhos do Excalidraw: só os textos.','Corta por título, até cerca de 2.000 caracteres.']},
+  {id:'emb',x:c3,y:r3,t:'Embeddings',s:['1.536 dimensões'],f:'sync query',
+   d:'Transforma texto em vetores, na sincronização e em cada busca.',li:['Reaproveita o vetor de trechos cujo texto não mudou.','Se o modelo mudar, o índice é refeito sozinho.']},
+  {id:'search',x:c2,y:r4,t:'Busca híbrida',s:['vetor + texto, RRF'],f:'query',
+   d:'Duas buscas em paralelo, combinadas num ranking só.',li:['Vizinhos mais próximos no pgvector (HNSW, cosseno).','Texto completo em português (tsvector).','Reciprocal Rank Fusion com k = 60.']},
+  {id:'mcp',x:c3,y:r4,t:'Servidor MCP',s:['6 ferramentas'],f:'query',
+   d:'SDK oficial de MCP para C#, por HTTP sem estado.',li:['search_notes, get_note, get_note_links, list_notes, recent_notes, list_tags.','Cada agente usa o seu token; o banco guarda só o hash.']},
+  {id:'pg',x:545,y:480,w:415,h:76,t:'Postgres + pgvector',s:['notas · trechos (vetor HNSW + tsvector pt) · links'],f:'sync query',
+   d:'Banco do índice.',li:['Notas: texto, frontmatter, tags e data.','Trechos: texto, vetor e tsvector em português.','Links: wikilinks resolvidos como o Obsidian resolve.']},
+  {id:'provider',x:1030,y:262,w:160,h:76,t:'Modelo externo',s:['configurável'],f:'sync query',
+   d:'Modelo de embeddings, acessado por uma API no formato da OpenAI.',li:['É uma peça trocável: basta configurar outro provedor.']},
+  {id:'agents',x:1030,y:366,w:160,h:76,t:'Agentes MCP',s:['Claude Code','e outros clientes'],f:'query',
+   d:'Qualquer cliente MCP por HTTP, no computador ou na nuvem.',li:['O LLM do agente decide o que buscar e escreve a resposta.','O servidor só devolve trechos; não gera texto.']}
+];
+const E = [
+  {f:'sync',d:'M115,88 V107'},
+  {f:'sync',d:'M200,138 H262',l:['git push',232,130]},
+  {f:'',d:'M115,166 V227',two:1,l:['sync',124,201,'start']},
+  {f:'sync',d:'M455,133 H542',l:['webhook',497,125]},
+  {f:'sync',d:'M360,110 V68 H902 V107',l:['git fetch, só leitura',630,61]},
+  {f:'sync',d:'M660,133 H694'},
+  {f:'sync',d:'M660,223 H678 V146 H694'},
+  {f:'sync',d:'M660,313 H678 V146 H694'},
+  {f:'sync',d:'M812,133 H842'},
+  {f:'sync',d:'M872,156 L802,198',l:['checkout',818,186,'end']},
+  {f:'sync',d:'M812,223 H842'},
+  {f:'sync',d:'M902,246 V287'},
+  {f:'sync query',d:'M960,303 H1027',l:['embed',994,295]},
+  {f:'sync',d:'M960,325 H970 V518 H963',l:['grava',975,470,'start']},
+  {f:'query',d:'M1030,404 H963',l:['HTTPS',997,396]},
+  {f:'query',d:'M845,403 H815'},
+  {f:'query',d:'M800,380 L846,338'},
+  {f:'query',d:'M754,426 V477',l:['consulta',762,458,'start']},
+  {f:'deploy',d:'M200,413 L262,495',l:['git push',236,444,'start']},
+  {f:'deploy',d:'M200,403 H522',l:['deploy',360,396]}
+];
+// Visão com ícones: tipo e centro de cada objeto (desenhados numa grade de 24)
+const I = {
+  user:['Usuário',115,140,'<path d="M4 21.5c0-4.6 3.5-7.5 8-7.5s8 2.9 8 7.5z"/><circle class="m" cx="12" cy="7.5" r="4.5"/>'],
+  vault:['Computador',115,270,'<rect x="3.5" y="3.5" width="17" height="12" rx="1.5"/><path class="m" d="M1.5 19.5h21l-2-4h-17z"/><path class="o" d="M7 7.5h10M7 10h10M7 12.5h6"/>'],
+  drive:['Armazenamento em nuvem',115,400,'<path d="M6.5 19a4.5 4.5 0 0 1-.6-8.96A6.5 6.5 0 0 1 18.4 9.6 4.8 4.8 0 0 1 18 19z"/><path class="o" d="M12 16.5v-5.5M9.8 13l2.2-2.2 2.2 2.2"/>'],
+  code:['Código-fonte',115,530,'<rect x="2" y="3.5" width="20" height="17" rx="2"/><path class="m" d="M2 8V5.5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2V8z"/><path class="o" d="M9 11l-3 3 3 3M15 11l3 3-3 3M12.8 10.8l-1.6 6.4"/>'],
+  repoVault:['Repositório git',360,270,'<path class="o" d="M7 7.5v9M17 9.5c0 4-10 2.500-10 6.500"/><circle class="m" cx="7" cy="5" r="2.700"/><circle cx="17" cy="7" r="2.700"/><circle cx="7" cy="19" r="2.700"/>'],
+  repoCode:['Repositório git',360,660,'<path class="o" d="M7 7.5v9M17 9.5c0 4-10 2.500-10 6.500"/><circle class="m" cx="7" cy="5" r="2.700"/><circle cx="17" cy="7" r="2.700"/><circle cx="7" cy="19" r="2.700"/>'],
+  timer:['Agendador',600,140,'<circle cx="12" cy="12" r="9.500"/><path class="o" d="M12 6.500V12l3.800 2.300"/>'],
+  hooks:['Webhook',600,270,'<path class="m" d="M13.500 2L4.500 13.500h6L9.500 22l10-12.500h-6.500z"/>'],
+  admin:['Área protegida',600,400,'<path d="M12 2l8.500 3v6.500c0 5-3.500 8.700-8.500 10.500-5-1.800-8.500-5.500-8.500-10.500V5z"/><path class="o" d="M8.300 12l2.700 2.700 4.800-5"/>'],
+  queue:['Fila',755,140,'<rect class="m" x="2" y="6" width="5.500" height="12" rx="1"/><rect x="9.200" y="6" width="5.500" height="12" rx="1"/><rect x="16.500" y="6" width="5.500" height="12" rx="1"/>'],
+  indexer:['Processo',905,140,'<path d="M10.200 2h3.600l.6 2.900 2 .85 2.500-1.650 2.500 2.500-1.650 2.500.85 2 2.900.6v3.600l-2.900.6-.85 2 1.650 2.500-2.500 2.500-2.500-1.650-2 .85-.6 2.900h-3.600l-.6-2.900-2-.85-2.500 1.650-2.500-2.500 1.650-2.500-.85-2-2.900-.6v-3.600l2.900-.6.85-2-1.650-2.500 2.500-2.500 2.500 1.650 2-.85z" transform="translate(1.100 .6) scale(.91)"/><circle class="m" cx="12" cy="12" r="3.500"/>'],
+  volume:['Disco',755,270,'<path d="M5.500 4h13l3.500 9.500H2z"/><rect class="m" x="2" y="13.500" width="20" height="7" rx="1.500"/><circle class="k" cx="18" cy="17" r="1.200"/><path class="o" d="M5 17h7"/>'],
+  parser:['Documento',905,270,'<path d="M5 2h9.500L20 7.500V22H5z"/><path class="m" d="M14.500 2v5.500H20z"/><path class="o" d="M8 11h9M8 18.500h6"/><path class="o" stroke-dasharray="1.500 1.800" d="M3 14.700h19"/>'],
+  emb:['Vetores',905,400,'<path class="o" d="M6 18L5.500 6.500 13 11l6-6M13 11l5.500 7.500L6 18l7-7"/><circle class="m" cx="13" cy="11" r="2.600"/><circle cx="5.500" cy="6" r="2.200"/><circle cx="19" cy="5" r="2.200"/><circle cx="18.500" cy="18.500" r="2.200"/><circle cx="6" cy="18" r="2.200"/>'],
+  search:['Busca',755,530,'<path class="o" stroke-width="2.600" d="M15.500 15.500L21.500 21.500"/><circle class="m" cx="10" cy="10" r="7.500"/><path class="o" d="M6.500 9a4 4 0 0 1 3-2.700"/>'],
+  mcp:['API',905,530,'<path class="o" d="M9 2.500v5M15 2.500v5M12 17v5"/><path class="m" d="M5.500 7.500h13V11a6.500 6.500 0 0 1-13 0z"/>'],
+  pg:['Banco de dados',755,686,'<path d="M3 5v14c0 1.700 4 3 9 3s9-1.300 9-3V5"/><path class="o" d="M3 9.700c0 1.700 4 3 9 3s9-1.300 9-3M3 14.400c0 1.700 4 3 9 3s9-1.300 9-3"/><ellipse class="m" cx="12" cy="5" rx="9" ry="3"/>'],
+  provider:['Modelo de IA',1108,400,'<path class="o" d="M8 2v3M12 2v3M16 2v3M8 19v3M12 19v3M16 19v3M2 8h3M2 12h3M2 16h3M19 8h3M19 12h3M19 16h3"/><rect class="x" x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/>'],
+  agents:['Agente de IA',1108,530,'<path class="o" d="M12 3v4M1.800 12.500v4M22.200 12.500v4"/><circle class="m" cx="12" cy="3" r="1.500"/><rect x="4" y="7" width="16" height="13.500" rx="3"/><circle class="k" cx="9" cy="12.500" r="1.400"/><circle class="k" cx="15" cy="12.500" r="1.400"/><path class="o" d="M9 16.700h6"/>']
+};
+const SERVER = '<rect x="2.500" y="3" width="19" height="8" rx="1.500"/><rect class="m" x="2.500" y="13" width="19" height="8" rx="1.500"/><circle class="k" cx="6.500" cy="7" r="1.200"/><circle class="k" cx="6.500" cy="17" r="1.200"/><path class="o" d="M11 7h7M11 17h7"/>';
+const EI = [
+  {f:'sync',d:'M115,204 V238',l:['escreve',123,225,'start']},
+  {f:'',d:'M115,336 V368',two:1,l:['sync',124,356,'start']},
+  {f:'sync',d:'M147,270 H326',l:['git push',237,262]},
+  {f:'sync',d:'M392,270 H568',l:['webhook',448,262]},
+  {f:'sync',d:'M360,240 V64 H905 V110',l:['git fetch, só leitura',630,57]},
+  {f:'sync',d:'M630,140 H725'},
+  {f:'sync',d:'M628,270 H682 V140 H725'},
+  {f:'sync',d:'M630,400 H682 V140 H725'},
+  {f:'sync',d:'M785,140 H873'},
+  {f:'sync',d:'M872,153 L786,250',l:['checkout',806,217,'end']},
+  {f:'sync',d:'M785,270 H875'},
+  {f:'sync',d:'M905,334 V370'},
+  {f:'sync query',d:'M937,400 H1076',l:['embed',1007,392]},
+  {f:'sync',d:'M935,414 H965 V686 H790',l:['grava',880,678]},
+  {f:'query',d:'M1076,530 H935',l:['HTTPS',1007,522]},
+  {f:'query',d:'M875,530 H787'},
+  {f:'query',d:'M781,506 L874,416'},
+  {f:'query',d:'M755,594 V648',l:['consulta',763,626,'start']},
+  {f:'deploy',d:'M147,530 H522',l:['deploy',360,522]},
+  {f:'deploy',d:'M115,594 V660 H328',l:['git push',220,652]}
+];
+const F = {
+  sync:{t:'Sincronização: do push ao índice',s:['Você envia as mudanças do vault pelo git.','O GitHub avisa o webhook, ou o timer dispara.','A SyncQueue agrupa os gatilhos e chama o VaultIndexer.','git fetch, checkout no volume e git diff desde o último commit indexado.','O parser lê só as notas alteradas e corta em trechos.','Trechos novos viram vetores; os que não mudaram reaproveitam o vetor salvo.','Notas, trechos e links vão para o Postgres.']},
+  query:{t:'Consulta: do agente ao trecho',s:['O agente chama search_notes com o seu token.','O servidor confere o hash do token.','A pergunta vira um vetor.','O Postgres roda a busca vetorial e a busca por texto.','O RRF combina as listas e devolve cerca de 8 trechos, com caminho e título.','Se precisar, o agente chama get_note para ler a nota inteira.']},
+  deploy:{t:'Deploy: do código ao container',s:['O código é editado e testado.','O git guarda o histórico no repositório do código.','O Railway constrói o Dockerfile e troca o container.']}
+};
+
+// Conceitos de AI Engineer usados na solução: cor, definição e exercício
+const K = {
+  rag:{t:'RAG',c:'#2f6fed',d:'Retrieval-Augmented Generation: buscar a informação certa e entregá-la ao LLM antes de ele responder.',x:'Mude o tamanho dos trechos e compare o resultado da mesma busca.'},
+  emb:{t:'Embeddings',c:'#8b5cf6',d:'Vetores que representam o significado de um texto. Textos parecidos ficam próximos.',x:'Compare uma busca por sinônimo com uma busca pela palavra exata da nota.'},
+  vec:{t:'Vector DB',c:'#06a6c4',d:'Banco que encontra os vetores mais próximos de uma pergunta, em geral com um índice aproximado como o HNSW.',x:'Rode a mesma consulta só com vetor, só com texto e com os dois.'},
+  ctx:{t:'Contexto',c:'#a0633a',d:'Context engineering: escolher o que entra na janela de contexto do LLM e o que fica de fora.',x:'Meça quantos tokens cada resposta do MCP gasta e corte o que não ajuda.'},
+  mcp:{t:'MCP',c:'#f07818',d:'Model Context Protocol: padrão aberto para ligar agentes a ferramentas e dados.',x:'Crie uma sétima ferramenta no servidor e use-a em um agente.'},
+  agt:{t:'Agentes e tools',c:'#e0408f',d:'Um LLM que decide os próximos passos, chama ferramentas, lê o resultado e continua até terminar.',x:'Observe quais ferramentas o agente chama, e em que ordem, para uma mesma pergunta.'},
+  mem:{t:'Memória',c:'#d9a406',d:'O que o agente consegue lembrar além da conversa atual.',x:'Salve o resumo de uma sessão no vault e peça a outro agente para encontrá-lo.'},
+  skl:{t:'Skills',c:'#7fb81e',d:'Instruções reutilizáveis que o agente carrega só quando a tarefa pede.',x:'Escreva uma skill que consulta o vault antes de responder.'},
+  sec:{t:'Segurança',c:'#718096',d:'Autenticação, menor privilégio e defesa contra prompt injection.',x:'Revogue um token de agente e confirme que o acesso passa a ser negado.'},
+  ops:{t:'LLMOps',c:'#0f8f7e',d:'Ingestão de dados, versões, deploy e monitoramento do sistema em produção.',x:'Mude uma nota e acompanhe até ela aparecer na busca.'}
+};
+// Onde cada conceito aparece, e por quê
+const L = {
+  user:{mem:'A memória de longo prazo começa no que você decide registrar.'},
+  vault:{mem:'As notas são memória de longo prazo, legível por pessoas e por agentes.',skl:'A pasta .claude/skills guarda instruções reutilizáveis, como daily e tldr.',ctx:'O AGENTS.md explica aos agentes como o vault funciona e onde criar notas.'},
+  drive:{},
+  code:{ops:'Os 26 testes de unidade protegem cada deploy.'},
+  repoVault:{mem:'O git dá histórico à memória: dá para ver o que mudou e desfazer.',ops:'Dados de origem versionados; o índice pode ser refeito a partir deles.'},
+  repoCode:{ops:'Guarda as versões do servidor, para comparar e voltar atrás.'},
+  hooks:{ops:'Ingestão por evento: o índice se atualiza quando as notas mudam.',sec:'A assinatura HMAC prova que o aviso veio do GitHub.'},
+  timer:{ops:'Ingestão agendada, como reserva para eventos perdidos.'},
+  admin:{sec:'Um token separado protege as operações sensíveis.',ops:'O status do último sync mostra se a ingestão está saudável.'},
+  queue:{ops:'Agrupar eventos evita reindexar várias vezes seguidas.'},
+  indexer:{rag:'Mantém a base em dia: um RAG com índice velho responde errado.',ops:'Ingestão incremental, que pode ser repetida sem duplicar dados.'},
+  volume:{ops:'Guarda a cópia dos dados de origem entre um deploy e outro.'},
+  parser:{rag:'Chunking: o corte dos trechos decide o que a busca consegue achar.',ctx:'Trechos menores ocupam menos da janela de contexto.'},
+  emb:{emb:'Transforma cada trecho e cada pergunta em vetor.',rag:'Notas e perguntas precisam passar pelo mesmo modelo.'},
+  provider:{},
+  search:{rag:'É o R de RAG: a etapa de retrieval.',vec:'Vizinhos mais próximos por cosseno, combinados com texto completo.',ctx:'Devolve só os cerca de 8 melhores trechos, não as notas inteiras.'},
+  mcp:{mcp:'Servidor MCP: publica as ferramentas e os parâmetros de cada uma.',agt:'O nome e a descrição de cada ferramenta guiam a escolha do agente.',sec:'Só leitura e um token por agente limitam o estrago de um prompt injection.'},
+  pg:{vec:'O pgvector guarda os vetores com índice HNSW, ao lado dos dados comuns.',rag:'Guarda o texto do trecho junto do vetor, para devolver a fonte.'},
+  agents:{agt:'O LLM decide o que buscar, lê os trechos e escreve a resposta.',mcp:'Cliente MCP: descobre e chama as ferramentas do servidor.',skl:'O Claude Code carrega uma skill quando a tarefa combina com a descrição dela.'}
+};
+const cls = n => Object.keys(L[n.id]).map(c => 'c-' + c).join(' ');
+const names = n => Object.keys(L[n.id]).map(c => K[c].t).join(', ');
+const marks = (n, x, y, dir) => Object.keys(L[n.id]).map((c, i) =>
+  `<circle class="cd" data-k="${c}" style="--c:${K[c].c}" cx="${x + dir * i * 13.5}" cy="${y}" r="6"><title>${K[c].t}</title></circle>`).join('');
+const badge = c => `<button type="button" class="bd" data-c="${c}" style="--c:${K[c].c}"><i></i>${K[c].t}</button>`;
+const node = n => {
+  const w = n.w || W, h = n.h || H, lines = n.s.length;
+  const ty = n.y + h / 2 - (lines * 14) / 2 + 3;
+  const sub = n.s.map((s, i) => `<text class="s" x="${n.x + 12}" y="${ty + 16 + i * 14}">${s}</text>`).join('');
+  return `<g class="n ${n.f} ${cls(n)} ${n.pend ? 'pend' : ''}" data-id="${n.id}" tabindex="0" role="button" aria-label="${n.t}. Conceitos: ${names(n) || 'nenhum'}"><rect class="b" x="${n.x}" y="${n.y}" width="${w}" height="${h}" rx="8"/><text class="t" x="${n.x + 12}" y="${ty}">${n.t}</text>${sub}${marks(n, n.x + w - 12, n.y, -1)}</g>`;
+};
+const iconNode = n => {
+  const [kind, cx, cy, art] = I[n.id], k = n.id === 'pg' ? 2.6 : 2.2, by = cy + 12 * k + 15;
+  const sub = n.s.map((s, i) => `<text class="s" x="${cx}" y="${by + 15 + i * 14}" text-anchor="middle">${s}</text>`).join('');
+  return `<g class="n ${n.f} ${cls(n)} ${n.pend ? 'pend' : ''}" data-id="${n.id}" tabindex="0" role="button" aria-label="${n.t}, ${kind}. Conceitos: ${names(n) || 'nenhum'}"><rect class="hit" x="${cx - 60}" y="${cy - 30}" width="120" height="94"/><g class="ic" transform="translate(${cx - 12 * k} ${cy - 12 * k}) scale(${k})">${art}</g><text class="t" x="${cx}" y="${by}" text-anchor="middle">${n.t}</text>${sub}${marks(n, cx + 25, cy - 27, 1)}</g>`;
+};
+const zones = v => {
+  const h = v === 'icon' ? 730 : 560, bh = v === 'icon' ? 515 : 360;
+  return [[15,200,'Seu PC'],[245,230,'GitHub'],[505,495,'Railway'],[1015,185,'Internet']].map(z =>
+    `<rect class="z" x="${z[0]}" y="40" width="${z[1]}" height="${h}" rx="12"/><text class="zl" x="${z[0] + z[1] / 2}" y="${h + 65}" text-anchor="middle">${z[2]}</text>`).join('') +
+    `<rect class="box" x="525" y="82" width="455" height="${bh}" rx="10"/>` +
+    (v === 'icon' ? `<g class="ic" transform="translate(535 74) scale(1.1)">${SERVER}</g>` : '') +
+    `<text class="bl" x="${v === 'icon' ? 568 : 541}" y="100">rag-server · .NET 10 · ASP.NET Core</text>`;
+};
+const edge = e => `<path class="e ${e.f} ${e.dash ? 'dash' : ''} ${e.two ? 'two' : ''}" d="${e.d}"/>` +
+  (e.l ? `<text class="el ${e.f}" x="${e.l[1]}" y="${e.l[2]}" text-anchor="${e.l[3] || 'middle'}">${e.l[0]}</text>` : '');
+const $ = id => document.getElementById(id);
+const svg = $('svg'), panel = $('panel');
+
+let flow = '', view = 'box';
+const paint = f => {
+  flow = f;
+  svg.classList.toggle('f', !!f);
+  svg.querySelectorAll('.n,.e,.el').forEach(el => {
+    const on = f && el.classList.contains(f);
+    el.classList.toggle('hl', !!on);
+    el.classList.toggle('dim', !!f && !on);
+  });
+  svg.querySelectorAll('.cd').forEach(d => d.classList.toggle('on', f === 'c-' + d.dataset.k));
+  $('legend').querySelectorAll('.bd').forEach(b => b.setAttribute('aria-pressed', String(f === 'c-' + b.dataset.c)));
+  $('dots').innerHTML = f ? (view === 'icon' ? EI : E).filter(e => e.f.split(' ').includes(f) && !e.dash).map(e => `<circle class="dot" r="4"><animateMotion dur="2.4s" repeatCount="indefinite" path="${e.d.replace(/,/g, ' ')}"/></circle>`).join('') : '';
+  document.querySelectorAll('button[data-f]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === f)));
+};
+const setFlow = f => {
+  paint(f);
+  if (f) panel.innerHTML = `<h3>${F[f].t}</h3><ol>${F[f].s.map(s => `<li>${s}</li>`).join('')}</ol>`;
+  else panel.innerHTML = '<h3>Escolha um fluxo, um conceito ou um componente</h3><p class="note">O painel mostra os passos do fluxo, o que estudar em cada conceito ou os detalhes do componente clicado.</p>';
+};
+const setView = v => {
+  const sel = svg.querySelector('.n.sel')?.dataset.id;
+  view = v;
+  svg.setAttribute('viewBox', v === 'icon' ? '0 0 1210 810' : '0 0 1210 640');
+  $('zones').innerHTML = zones(v);
+  $('edges').innerHTML = (v === 'icon' ? EI : E).map(edge).join('');
+  $('nodes').innerHTML = N.map(v === 'icon' ? iconNode : node).join('');
+  if (sel) svg.querySelector(`[data-id=${sel}]`).classList.add('sel');
+  document.querySelectorAll('button[data-v]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+  paint(flow);
+  try { localStorage.setItem('arq-view', v); } catch {}
+};
+const clearSel = () => svg.querySelectorAll('.n.sel').forEach(g => g.classList.remove('sel'));
+const setConcept = c => {
+  if (flow === 'c-' + c) { clearSel(); return setFlow(''); }
+  clearSel();
+  paint('c-' + c);
+  const at = N.filter(n => L[n.id][c]);
+  panel.innerHTML = `<span class="bd" style="--c:${K[c].c};margin-bottom:10px"><i></i>${K[c].t}</span><p>${K[c].d}</p>` +
+    `<div class="learn"><h4>Onde aparece</h4>${at.map(n => `<button type="button" class="go" data-go="${n.id}"><b>${n.t}</b><span>${L[n.id][c]}</span></button>`).join('')}</div>` +
+    `<div class="learn"><h4>Para praticar</h4><p style="margin-bottom:0">${K[c].x}</p></div>`;
+};
+const show = id => {
+  const n = N.find(x => x.id === id);
+  svg.querySelectorAll('.n').forEach(g => g.classList.toggle('sel', g.dataset.id === id));
+  panel.innerHTML = `<h3>${n.t}</h3><p class="note" style="margin-bottom:8px">${I[id][0]}</p><p>${n.d}</p><ul>${n.li.map(s => `<li>${s}</li>`).join('')}</ul>` +
+    `<div class="learn"><h4>O que estudar aqui</h4>${Object.entries(L[id]).map(([c, why]) => `${badge(c)}<p>${why}</p>`).join('') || '<p class="note">Nenhum conceito de AI Engineer neste componente.</p>'}</div>`;
+  if (innerWidth <= 1060) panel.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest'});
+};
+document.querySelectorAll('button[data-f]').forEach(b => b.addEventListener('click', () => {
+  svg.querySelectorAll('.n.sel').forEach(g => g.classList.remove('sel'));
+  setFlow(b.dataset.f);
+}));
+$('legend').innerHTML = '<span>Conceitos:</span>' + Object.keys(K).map(badge).join('');
+$('legend').addEventListener('click', ev => { const b = ev.target.closest('[data-c]'); if (b) setConcept(b.dataset.c); });
+panel.tabIndex = -1;
+panel.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-c],[data-go]');
+  if (!b) return;
+  if (b.dataset.go) show(b.dataset.go);
+  else if (flow !== 'c-' + b.dataset.c) setConcept(b.dataset.c);
+  else { flow = ''; setConcept(b.dataset.c); }
+  panel.focus({preventScroll: true});
+});
+const hit = ev => ev.target.closest('.n')?.dataset.id;
+svg.addEventListener('click', ev => { const id = hit(ev); if (id) show(id); });
+svg.addEventListener('keydown', ev => { const id = hit(ev); if (id && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); show(id); } });
+document.querySelectorAll('button[data-v]').forEach(b => b.addEventListener('click', () => setView(b.dataset.v)));
+let saved = 'box';
+try { saved = localStorage.getItem('arq-view') === 'icon' ? 'icon' : 'box'; } catch {}
+setView(saved);
+setFlow('sync');
+}
+</script>
+</body>
+</html>
