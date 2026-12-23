@@ -80,6 +80,7 @@ function Insights({ onOpen }: { onOpen: (target: object) => void }) {
 export default function App() {
   const wide = useWide()
   const canvas = useRef<HTMLCanvasElement>(null)
+  const toolbar = useRef<HTMLDivElement>(null)
   const [target, setTarget] = useState<Target | null>(null)
   const [panel, setPanel] = useState(wide)
   const [searching, setSearching] = useState(false)
@@ -101,8 +102,18 @@ export default function App() {
   useEffect(() => { setPanel(wide) }, [wide])
   useEffect(() => scene.setHeat(heat), [heat])
   useEffect(() => {
-    if (wide) scene.setCenter((panel ? 168 : 0) - (target ? 168 : 0), 0)
-    else scene.setCenter(0, panel || target ? innerHeight * 0.13 : -innerHeight * 0.05)
+    const covered = !wide && (panel || !!target)
+    const place = () => {
+      // 28 px a mais no topo para o nome da área; embaixo fica a legenda
+      const top = toolbar.current!.getBoundingClientRect().bottom + 28
+      if (wide) scene.setCenter((panel ? 168 : 0) - (target ? 168 : 0), 0, { side: 384, top, bottom: 56, lift: 0 })
+      else scene.setCenter(0, innerHeight * (covered ? 0.13 : -0.05), { side: 40, top, bottom: 88, lift: covered ? innerHeight * 0.18 : 0 })
+    }
+    place()
+    const watch = new ResizeObserver(place)
+    watch.observe(toolbar.current!)
+    watch.observe(document.documentElement)
+    return () => watch.disconnect()
   }, [wide, panel, target])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -144,7 +155,7 @@ export default function App() {
         </Card>
 
         <div className="flex flex-col gap-3 lg:min-h-0 lg:items-end">
-          <div role="toolbar" aria-label="Controles do gráfico" className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-xl border bg-card/90 p-1 backdrop-blur-md max-lg:self-start max-sm:self-stretch">
+          <div ref={toolbar} role="toolbar" aria-label="Controles do gráfico" className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-xl border bg-card/90 p-1 backdrop-blur-md max-lg:self-start max-sm:self-stretch">
             <Button variant="outline" onClick={() => setSearching(true)} className="w-60 justify-start lg:max-xl:w-36 font-normal text-muted-foreground max-sm:h-10 max-sm:w-full">
               <SearchIcon /> <span>Buscar<span className="lg:max-xl:hidden"> nota ou tag</span></span>
               <KbdGroup className="ml-auto max-sm:hidden"><Kbd>{mac ? "⌘" : "Ctrl"}</Kbd><Kbd>K</Kbd></KbdGroup>

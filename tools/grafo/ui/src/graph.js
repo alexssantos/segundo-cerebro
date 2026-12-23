@@ -68,6 +68,11 @@ export const P3 = layout(3), P2 = layout(2);
 }
 export const reach = p => { const d = N.map((_, i) => near[i].size && Math.hypot(p[i * 3], p[i * 3 + 1], p[i * 3 + 2])).sort((a, b) => a - b); return d[Math.floor(d.length * .985)]; };
 export const R3 = reach(P3), R2 = reach(P2);
+// Contorno do plano: centro e metade da largura e da altura. Um ponto distante sem nome não conta; os com nome, sempre.
+export const frame2 = [0, 1].map(k => {
+  const on = all.filter(i => near[i].size), v = on.map(i => P2[i * 3 + k]).sort((a, b) => a - b), named = on.filter(i => N[i].n).map(i => P2[i * 3 + k]), cut = Math.floor(v.length * .01);
+  const lo = Math.min(v[cut], ...named), hi = Math.max(v[v.length - 1 - cut], ...named); return {mid: (lo + hi) / 2, half: Math.max(1, (hi - lo) / 2)};
+});
 
 // Contas para o painel: só entram notas com nome
 export const isIndex = i => /\bMOC\b/.test(label(i)), alone = i => !notesOf(i).length, thin = i => near[i].size - notesOf(i).length < 3;
