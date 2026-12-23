@@ -5,14 +5,17 @@ o nome é descartado aqui, antes de o arquivo existir, e não escondido pela pá
 O conteúdo das notas nunca é gravado.
 
 Uso:
-  python gerar.py <vault> --publico "Pasta" --saida pagina.html [--revisao lista.md]
+  python update_constelacao.py <vault> --publico "Pasta" --saida pagina.html [--revisao lista.md]
 
 Com --completo, todas as notas, tags e áreas saem com nome. Essa versão é só para uso local:
 o script se recusa a gravá-la em um arquivo que o git possa versionar.
+
+Com --aprovados, só saem os nomes que estão nas listas dadas (uma página já publicada ou um
+texto com um nome por linha). Os outros ficam como pontos sem nome e vão para --pendentes.
 """
 import argparse
+import hmac
 import json
-import random
 import re
 import subprocess
 import sys
@@ -26,6 +29,7 @@ WIKILINK = re.compile(r"\[\[([^\]|#^]+)")
 MDLINK = re.compile(r"\]\(<?([^)>#]+\.md)[^)]*\)")
 AREA_MIN = 10  # notas para uma pasta virar área
 AREA_MAX = 8   # cores que ainda se distinguem
+AREA = "Área: "
 TAG = re.compile(r"(?:(?<=\s)|^)#([\w/-]*[^\W\d][\w/-]*)", re.M)
 
 
@@ -85,6 +89,24 @@ def find_areas(notes: list[str], first: tuple[str, ...], neutral: set[str]) -> l
     return sorted(biggest, key=lambda f: (not (f + "/").startswith(first), f))
 
 
+def published_names(page: str) -> set[str]:
+    """Nomes de notas, tags e áreas que uma página já gerada mostra."""
+    data, _ = json.JSONDecoder().raw_decode(page.split("window.DADOS = ", 1)[1])
+    return {n["n"] for n in data["nodes"] if "n" in n} | {AREA + a for a in data["areas"] if a}
+
+
+def read_approved(path: Path) -> set[str]:
+    text = path.read_text(encoding="utf-8")
+    return published_names(text) if path.suffix == ".html" else {line for line in text.splitlines() if line}
+
+
+def stable_order(vault: Path, keys: list[str]) -> list[str]:
+    """Ordem embaralhada, mas igual a cada execução. A semente é o primeiro commit do vault, que é privado."""
+    seed = subprocess.run(["git", "-C", str(vault), "rev-list", "--max-parents=0", "HEAD"],
+                          check=True, capture_output=True).stdout
+    return sorted(keys, key=lambda k: hmac.new(seed, k.encode(), "sha256").digest())
+
+
 def is_ignored(path: Path) -> bool:
     """Falso só quando o arquivo está em um repositório git que não o ignora."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -102,6 +124,8 @@ def main() -> None:
     ap.add_argument("--completo", action="store_true", help="tudo com nome; só para uso local")
     ap.add_argument("--saida", type=Path, required=True)
     ap.add_argument("--revisao", type=Path, help="lista local dos nomes que ficariam visíveis")
+    ap.add_argument("--aprovados", action="append", type=Path, help="página publicada ou lista de nomes liberados")
+    ap.add_argument("--pendentes", type=Path, help="onde gravar os nomes que aguardam aprovação")
     args = ap.parse_args()
 
     if args.completo and not is_ignored(args.saida):
@@ -122,7 +146,6 @@ def main() -> None:
     def area_of(path: str) -> int:
         return next((i for i, f in enumerate(areas) if path.startswith(f + "/")), -1)
 
-    shown = {area_of(p) for p in public} - {-1}
 
     by_path = {p.removesuffix(".md").lower(): p for p in notes}
     by_name = defaultdict(list)
@@ -151,15 +174,26 @@ def main() -> None:
     public_tags = {t for t, users in tagged.items() if users <= public}
     edges |= {(p, "#" + t) for t, users in tagged.items() for p in users}
 
+    # Sem aprovação, o nome novo espera e a nota ou tag aparece como as privadas.
+    named_areas = {area_of(p): AREA + area_label(areas[area_of(p)]) for p in public if area_of(p) >= 0}
+    wanted = {title(p) for p in public} | {"#" + t for t in public_tags} | set(named_areas.values())
+    pending = set()
+    if args.aprovados and not args.completo:
+        pending = wanted - set().union(*map(read_approved, args.aprovados))
+        public = {p for p in public if title(p) not in pending}
+        public_tags = {t for t in public_tags if "#" + t not in pending}
+    shown = {i for i, name in named_areas.items() if name not in pending}
+    if args.pendentes:
+        args.pendentes.write_text("".join(n + "\n" for n in sorted(pending)), encoding="utf-8", newline="\n")
+
     # A ordem é embaralhada para a posição na lista não sugerir nome nem pasta.
-    keys = notes + ["#" + t for t in tagged]
-    random.SystemRandom().shuffle(keys)
+    keys = stable_order(args.vault, notes + ["#" + t for t in tagged])
     index = {k: i for i, k in enumerate(keys)}
 
     def node(key: str) -> dict:
         if key.startswith("#") and key[1:] in tagged:
             return {"g": "t", "n": key} if key[1:] in public_tags else {"g": "t"}
-        return {"g": "n", "n": title(key), "a": area_of(key)} if key in public else {"g": "n"}
+        return {"g": "n", "n": title(key), "a": area_of(key) if area_of(key) in shown else -1} if key in public else {"g": "n"}
 
     data = {"full": args.completo, "areas": [area_label(f) if i in shown else None for i, f in enumerate(areas)],
             "nodes": [node(k) for k in keys], "links": sorted(sorted((index[a], index[b])) for a, b in edges)}
@@ -201,6 +235,8 @@ def main() -> None:
         args.revisao.write_text("\n".join(lines), encoding="utf-8", newline="\n")
 
     print(f"{len(notes)} notas ({len(public)} com nome), {len(tagged)} tags ({len(public_tags)} com nome), {len(edges)} ligações")
+    if pending:
+        print(f"{len(pending)} nomes aguardam aprovação")
     print("Áreas:", ", ".join(a for a in data["areas"] if a))
 
 
