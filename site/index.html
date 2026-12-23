@@ -194,8 +194,8 @@ const N = [
    d:'O projeto do servidor e seus testes.',li:['Os testes de unidade rodam antes de cada deploy.']},
   {id:'repoVault',x:265,y:110,w:202,h:56,t:'Repositório do vault',s:['fonte de verdade'],f:'sync',
    d:'O repositório que o servidor lê para montar o índice.',li:['O servidor usa um token só de leitura.','O token vai num header HTTP e nunca é gravado em disco.']},
-  {id:'repoCode',x:265,y:480,w:190,h:56,t:'Repositório do código',s:['histórico do servidor'],f:'deploy',
-   d:'O código do servidor, com histórico.',li:['Fica separado do repositório de notas.']},
+  {id:'repoCode',x:265,y:480,w:190,h:56,t:'Repositório do código',s:['testes e deploy no Actions'],f:'deploy',
+   d:'O código do servidor, com histórico. É daqui que sai o deploy.',li:['Todo pull request passa por testes e build da imagem.','Merge na main que muda o servidor publica no Railway.','Fica separado do repositório de notas.']},
   {id:'hooks',x:c1,y:r1,t:'Webhook',s:['assinatura HMAC'],f:'sync',
    d:'Recebe o aviso de push do GitHub e enfileira uma sincronização.',li:['Só aceita avisos com assinatura HMAC-SHA256 válida.']},
   {id:'timer',x:c1,y:r2,t:'Timer',s:['a cada 12 h'],f:'sync',
@@ -243,7 +243,7 @@ const E = [
   {f:'query',d:'M800,380 L846,338'},
   {f:'query',d:'M754,426 V477',l:['consulta',762,458,'start']},
   {f:'deploy',d:'M200,413 L262,495',l:['git push',236,444,'start']},
-  {f:'deploy',d:'M200,403 H522',l:['deploy',360,396]}
+  {f:'deploy',d:'M455,508 H495 V432 H522',l:['deploy',489,470,'end']}
 ];
 // Visão com ícones: tipo e centro de cada objeto (desenhados numa grade de 24)
 const I = {
@@ -287,13 +287,13 @@ const EI = [
   {f:'query',d:'M875,530 H787'},
   {f:'query',d:'M781,506 L874,416'},
   {f:'query',d:'M755,594 V648',l:['consulta',763,626,'start']},
-  {f:'deploy',d:'M147,530 H522',l:['deploy',360,522]},
+  {f:'deploy',d:'M392,660 H495 V570 H522',l:['deploy',443,652]},
   {f:'deploy',d:'M115,594 V660 H328',l:['git push',220,652]}
 ];
 const F = {
   sync:{t:'Sincronização: do push ao índice',s:['Você envia as mudanças do vault pelo git.','O GitHub avisa o webhook, ou o timer dispara.','A SyncQueue agrupa os gatilhos e chama o VaultIndexer.','git fetch, checkout no volume e git diff desde o último commit indexado.','O parser lê só as notas alteradas e corta em trechos.','Trechos novos viram vetores; os que não mudaram reaproveitam o vetor salvo.','Notas, trechos e links vão para o Postgres.']},
   query:{t:'Consulta: do agente ao trecho',s:['O agente chama search_notes com o seu token.','O servidor confere o hash do token.','A pergunta vira um vetor.','O Postgres roda a busca vetorial e a busca por texto.','O RRF combina as listas e devolve cerca de 8 trechos, com caminho e título.','Se precisar, o agente chama get_note para ler a nota inteira.']},
-  deploy:{t:'Deploy: do código ao container',s:['O código é editado e testado.','O git guarda o histórico no repositório do código.','O Railway constrói o Dockerfile e troca o container.']}
+  deploy:{t:'Deploy: do código ao container',s:['O código muda em uma branch e vira um pull request.','O GitHub Actions roda os testes e constrói a imagem.','O merge na main roda os testes de novo e dispara o deploy.','O Railway constrói o Dockerfile e só troca o container se o healthcheck passar.']}
 };
 
 // Conceitos de AI Engineer usados na solução: cor, definição e exercício
@@ -316,7 +316,7 @@ const L = {
   drive:{},
   code:{ops:'Os 26 testes de unidade protegem cada deploy.'},
   repoVault:{mem:'O git dá histórico à memória: dá para ver o que mudou e desfazer.',ops:'Dados de origem versionados; o índice pode ser refeito a partir deles.'},
-  repoCode:{ops:'Guarda as versões do servidor, para comparar e voltar atrás.'},
+  repoCode:{ops:'CI/CD: testa cada mudança e publica no merge. O histórico permite voltar atrás.'},
   hooks:{ops:'Ingestão por evento: o índice se atualiza quando as notas mudam.',sec:'A assinatura HMAC prova que o aviso veio do GitHub.'},
   timer:{ops:'Ingestão agendada, como reserva para avisos do webhook do GitHub que se perderem.'},
   admin:{sec:'Um token separado protege as operações sensíveis.',ops:'O status do último sync mostra se a ingestão está saudável.'},
