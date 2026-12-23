@@ -18,6 +18,13 @@ python tools/grafo/gerar.py <vault> --publico "<pasta>" --saida site/constelacao
 ```
 Revise a lista de nomes antes de publicar.
 
+Cada pasta com 10 notas ou mais vira uma área com cor própria (`--sem-cor "<pasta>"` deixa uma de fora). Com `--completo`, todas as notas saem com nome: é só para uso local, e o script se recusa a gravar essa versão em um arquivo que o git possa versionar.
+
+A interface usa React e [shadcn/ui](https://ui.shadcn.com) e fica em [`tools/grafo/ui`](tools/grafo/ui). O `modelo.html` é o resultado do build; depois de mudar a interface, gere-o de novo:
+```powershell
+npm --prefix tools/grafo/ui ci && npm --prefix tools/grafo/ui run build
+```
+
 ## Como funciona
 
 - **Fonte da verdade:** o repositório Git do vault. O serviço mantém um clone em `/data/vault` (volume).

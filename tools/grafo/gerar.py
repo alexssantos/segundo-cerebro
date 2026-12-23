@@ -6,6 +6,9 @@ O conteúdo das notas nunca é gravado.
 
 Uso:
   python gerar.py <vault> --publico "Pasta" --saida pagina.html [--revisao lista.md]
+
+Com --completo, todas as notas, tags e áreas saem com nome. Essa versão é só para uso local:
+o script se recusa a gravá-la em um arquivo que o git possa versionar.
 """
 import argparse
 import json
@@ -21,6 +24,8 @@ FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---\s*(?:\n|\Z)", re.S)
 CODE = re.compile(r"```.*?(?:```|\Z)|`[^`\n]*`|%%.*?%%", re.S)
 WIKILINK = re.compile(r"\[\[([^\]|#^]+)")
 MDLINK = re.compile(r"\]\(<?([^)>#]+\.md)[^)]*\)")
+AREA_MIN = 10  # notas para uma pasta virar área
+AREA_MAX = 8   # cores que ainda se distinguem
 TAG = re.compile(r"(?:(?<=\s)|^)#([\w/-]*[^\W\d][\w/-]*)", re.M)
 
 
@@ -62,15 +67,45 @@ def title(path: str) -> str:
     return PurePosixPath(path).name.removesuffix(".md").removesuffix(".excalidraw")
 
 
+def area_label(folder: str) -> str:
+    """Tira a numeração e o emoji: `Z2 - 💾 Tech` vira `Tech`, `1 - dotnet csharp` vira `dotnet csharp`."""
+    return re.sub(r"^\w{1,3} - \W*", "", folder.rsplit("/", 1)[-1])
+
+
+def find_areas(notes: list[str], first: tuple[str, ...], neutral: set[str]) -> list[str]:
+    """Pastas que ganham cor: subpastas da raiz com notas suficientes ou, sem nenhuma, a própria raiz."""
+    sub = Counter("/".join(p.split("/")[:2]) for p in notes if p.count("/") >= 2)
+    root = Counter(p.split("/")[0] for p in notes if "/" in p)
+    found = {f: n for f, n in sub.items() if n >= AREA_MIN}
+    for folder, n in root.items():
+        if n >= AREA_MIN and not any(f.startswith(folder + "/") for f in found):
+            found[folder] = n
+    biggest = sorted((f for f in found if f not in neutral), key=lambda f: -found[f])[:AREA_MAX]
+    # As áreas públicas vêm primeiro, para terem a mesma cor nas duas versões.
+    return sorted(biggest, key=lambda f: (not (f + "/").startswith(first), f))
+
+
+def is_ignored(path: Path) -> bool:
+    """Falso só quando o arquivo está em um repositório git que não o ignora."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    run = subprocess.run(["git", "-C", str(path.resolve().parent), "check-ignore", "-q", path.name], capture_output=True)
+    return run.returncode != 1
+
+
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("vault", type=Path)
     ap.add_argument("--publico", action="append", required=True, help="pasta cujas notas saem com nome")
     ap.add_argument("--ocultar", action="append", default=[], help="nota de uma pasta pública que deve ficar sem nome")
+    ap.add_argument("--sem-cor", action="append", default=[], help="pasta que não vira área, como um arquivo morto")
+    ap.add_argument("--completo", action="store_true", help="tudo com nome; só para uso local")
     ap.add_argument("--saida", type=Path, required=True)
     ap.add_argument("--revisao", type=Path, help="lista local dos nomes que ficariam visíveis")
     args = ap.parse_args()
+
+    if args.completo and not is_ignored(args.saida):
+        raise SystemExit("A versão completa tem nomes privados. Grave em uma pasta ignorada pelo git.")
 
     notes = list_notes(args.vault)
     prefixes = tuple(p.strip("/") + "/" for p in args.publico)
@@ -80,6 +115,14 @@ def main() -> None:
     public = {p for p in notes if p.startswith(prefixes) and title(p) not in args.ocultar}
     if not public:
         raise SystemExit("Nenhuma nota nas pastas públicas; confira --publico.")
+    if args.completo:
+        public = set(notes)
+    areas = find_areas(notes, prefixes, {f.strip("/") for f in args.sem_cor})
+
+    def area_of(path: str) -> int:
+        return next((i for i, f in enumerate(areas) if path.startswith(f + "/")), -1)
+
+    shown = {area_of(p) for p in public} - {-1}
 
     by_path = {p.removesuffix(".md").lower(): p for p in notes}
     by_name = defaultdict(list)
@@ -116,9 +159,12 @@ def main() -> None:
     def node(key: str) -> dict:
         if key.startswith("#") and key[1:] in tagged:
             return {"g": "t", "n": key} if key[1:] in public_tags else {"g": "t"}
-        return {"g": "p", "n": title(key)} if key in public else {"g": "x"}
+        return {"g": "n", "n": title(key), "a": area_of(key)} if key in public else {"g": "n"}
 
-    data = {"nodes": [node(k) for k in keys], "links": sorted(sorted((index[a], index[b])) for a, b in edges)}
+    data = {"full": args.completo, "areas": [area_label(f) if i in shown else None for i, f in enumerate(areas)],
+            "nodes": [node(k) for k in keys], "links": sorted(sorted((index[a], index[b])) for a, b in edges)}
+    while data["areas"] and data["areas"][-1] is None:
+        data["areas"].pop()
 
     allowed = {title(p) for p in public} | {"#" + t for t in public_tags}
     leaked = {n["n"] for n in data["nodes"] if "n" in n} - allowed
@@ -149,11 +195,13 @@ def main() -> None:
                 why = "; ".join(f"{r} ({n}x)" if n > 1 else r for r, n in Counter(reasons[p]).items())
                 lines.append(f"- {title(p)}" + (f" — *{why}*" if why else ""))
             lines.append("")
+        lines += ["## Áreas com nome", "", ", ".join(a for a in data["areas"] if a), ""]
         lines += ["## Tags com nome", "", ", ".join(f"`#{t}`" for t in sorted(public_tags)) or "Nenhuma.", ""]
         lines += ["## Tags que ficam sem nome", "", ", ".join(f"`#{t}`" for t in sorted(shared)) or "Nenhuma.", ""]
         args.revisao.write_text("\n".join(lines), encoding="utf-8", newline="\n")
 
     print(f"{len(notes)} notas ({len(public)} com nome), {len(tagged)} tags ({len(public_tags)} com nome), {len(edges)} ligações")
+    print("Áreas:", ", ".join(a for a in data["areas"] if a))
 
 
 if __name__ == "__main__":
