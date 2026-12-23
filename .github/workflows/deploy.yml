@@ -1,0 +1,76 @@
+name: Deploy no Railway
+
+# Merge na main que muda o servidor -> testes -> deploy.
+# Mudança só de documentação ou da página não passa por aqui.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "Dockerfile"
+      - ".dockerignore"
+      - "nuget.config"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Um deploy por vez; o que já começou não é interrompido.
+concurrency:
+  group: deploy-producao
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Produção
+    needs: ci
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    env:
+      SERVICE: rag-server
+      RAILWAY_ENV: production
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Instalar a CLI do Railway
+        run: npm install --global @railway/cli@5.77.0
+
+      - name: Publicar e esperar ficar saudável
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "$RAILWAY_TOKEN" ]; then
+            echo "::error::Falta o segredo RAILWAY_TOKEN no ambiente production."
+            exit 1
+          fi
+
+          latest() {
+            railway deployment list --service "$SERVICE" --environment "$RAILWAY_ENV" --limit 1 --json \
+              | jq -r '.[0] | "\(.id) \(.status)"'
+          }
+
+          read -r before _ <<< "$(latest)"
+          railway up --ci --service "$SERVICE" --environment "$RAILWAY_ENV" --message "commit ${GITHUB_SHA::7}"
+
+          # --ci acompanha só o build. O status SUCCESS vem depois do healthcheck em /health.
+          for _ in $(seq 60); do
+            read -r id status <<< "$(latest)" || true
+            echo "deploy ${id:-?}: ${status:-?}"
+            if [ -n "${id:-}" ] && [ "$id" != "$before" ]; then
+              case "$status" in
+                SUCCESS) echo "Commit ${GITHUB_SHA::7} no ar." >> "$GITHUB_STEP_SUMMARY"; exit 0 ;;
+                FAILED|CRASHED|REMOVED|SKIPPED) echo "::error::O deploy terminou em $status."; exit 1 ;;
+              esac
+            fi
+            sleep 5
+          done
+          echo "::error::O deploy não ficou saudável em 5 minutos."
+          exit 1

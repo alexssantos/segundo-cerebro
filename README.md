@@ -47,7 +47,7 @@ O OpenAPI fica em `/openapi/v1.json`.
 2. **Repositório deste projeto** no GitHub. É separado do vault.
 3. **Projeto no Railway:**
    - O **Postgres oficial** do Railway, que já inclui pgvector. O serviço roda `CREATE EXTENSION vector` na inicialização.
-   - Um serviço a partir deste repositório (GitHub ou `railway up`). Nas configurações do serviço:
+   - Um serviço chamado `rag-server`, sem repositório conectado: quem publica é o GitHub Actions (veja [CI/CD](#cicd)). Nas configurações do serviço:
      Dockerfile `Dockerfile`, healthcheck `/health` (timeout 120 s), restart *On Failure* e **1 réplica**.
      Serviços novos do Railway não leem mais `railway.json`, então essas opções ficam no próprio serviço.
    - Um **volume** montado em `/data` nesse serviço.
@@ -81,6 +81,20 @@ O OpenAPI fica em `/openapi/v1.json`.
    ```
    O token aparece uma única vez. Para listar: `GET /admin/tokens`. Para revogar: `DELETE /admin/tokens/{id}`. Status do sync: `GET /admin/status`.
 
+## CI/CD
+
+| Evento | O que acontece |
+|---|---|
+| Pull request para `main` | Testes unitários e build da imagem Docker ([`ci.yml`](.github/workflows/ci.yml)) |
+| Merge na `main` que muda o servidor | Os mesmos testes, depois deploy no Railway e espera pelo healthcheck ([`deploy.yml`](.github/workflows/deploy.yml)) |
+| Merge na `main` que muda `site/` | Publicação da página ([`pages.yml`](.github/workflows/pages.yml)) |
+
+Se um teste falhar, nada é publicado. Se a versão nova não ficar saudável, o Railway mantém a anterior no ar.
+Para voltar atrás, reverta o commit na `main`, ou use *Rollback* no painel do Railway.
+
+**Configuração, uma vez só:** no Railway, em *Project Settings → Tokens*, crie um token para o ambiente `production`.
+No GitHub, salve o valor como o segredo `RAILWAY_TOKEN` do ambiente `production` (*Settings → Environments*).
+Esse ambiente só aceita deploys da `main`, então pull requests não têm acesso ao token.
 ## Conectar agentes
 
 **Claude Code (local):**
