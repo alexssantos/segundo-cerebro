@@ -13,7 +13,7 @@ import {
 import { InputGroupAddon } from "@/components/ui/input-group"
 import { Kbd } from "@/components/ui/kbd"
 import { completion, search } from "./graph.js"
-import { Dot } from "./Rows"
+import { Dot, useTint } from "./Rows"
 
 type Props = { open: boolean; onOpenChange: (open: boolean) => void; onPick: (target: object) => void }
 
@@ -33,6 +33,7 @@ export function SearchBar({ open, onOpenChange, onPick }: Props) {
 
 // Montado só com a barra aberta: cada abertura começa vazia
 function Suggestions({ onPick }: Pick<Props, "onPick">) {
+  const tint = useTint()
   const [text, setText] = useState("")
   const [active, setActive] = useState("")
   const groups = useMemo(() => search(text), [text])
@@ -75,7 +76,7 @@ function Suggestions({ onPick }: Pick<Props, "onPick">) {
           <CommandGroup key={g.kind} heading={g.kind}>
             {g.rows.map((r) => (
               <CommandItem key={r.key} value={r.key} onSelect={() => onPick(r.target)}>
-                <Dot color={r.color} ring={r.ring} />
+                <Dot color={tint(r)} ring={r.ring} />
                 <span className="truncate">{r.label}</span>
                 <CommandShortcut className="shrink-0 tracking-normal tabular-nums">
                   {r.value > 0 && (g.kind === "Notas" ? `${r.value} ${r.value === 1 ? "ligação" : "ligações"}` : `${r.value} ${r.value === 1 ? "nota" : "notas"}`)}

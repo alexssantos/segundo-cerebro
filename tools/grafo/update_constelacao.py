@@ -12,6 +12,9 @@ o script se recusa a gravá-la em um arquivo que o git possa versionar.
 
 Com --aprovados, só saem os nomes que estão nas listas dadas (uma página já publicada ou um
 texto com um nome por linha). Os outros ficam como pontos sem nome e vão para --pendentes.
+
+A data de alteração vem do git e só acompanha notas com nome. O primeiro commit não conta, porque é
+a importação do vault; para o que não mudou desde então vale --datas, com `AAAA-MM-DD<tab>caminho`.
 """
 import argparse
 import hmac
@@ -20,6 +23,7 @@ import re
 import subprocess
 import sys
 from collections import Counter, defaultdict
+from datetime import date
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote
 
@@ -107,6 +111,41 @@ def stable_order(vault: Path, keys: list[str]) -> list[str]:
     return sorted(keys, key=lambda k: hmac.new(seed, k.encode(), "sha256").digest())
 
 
+def read_dates(path: Path) -> dict[str, str]:
+    rows = (line.split("\t", 1) for line in path.read_text(encoding="utf-8").splitlines() if "\t" in line)
+    return {name: date.fromisoformat(day).isoformat() for day, name in rows}
+
+
+def change_dates(vault: Path, notes: list[str], before: dict[str, str]) -> dict[str, str]:
+    """Última alteração de cada nota, do commit mais novo ao mais antigo. Mover sem editar não conta."""
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(vault), *args], check=True, capture_output=True).stdout.decode("utf-8")
+
+    found, now = {}, {p: p for p in notes}  # now: nome em cada ponto da história -> nome atual
+    # As que mudaram no disco e ainda não têm commit usam a data do arquivo
+    for item in git("ls-files", "-z", "-mo", "--exclude-standard", "*.md").split("\0"):
+        if item in now:
+            found[item] = date.fromtimestamp((vault / item).stat().st_mtime).isoformat()
+    # -M100% só compara os hashes, então funciona em um clone sem o conteúdo antigo (blob:none)
+    log = git("log", "--format=%x01%as %P", "--name-status", "-z", "-M100%", "--diff-filter=AMR")
+    for commit in log.split("\x01")[1:]:
+        head, *fields = [f.strip("\n") for f in commit.split("\0")]
+        day, *parents = head.split()
+        fields = iter(f for f in fields if f)
+        for status in fields:
+            path = next(fields)
+            if status.startswith("R"):
+                new = next(fields)
+                if new in now:
+                    now[path] = now.pop(new)
+            elif parents and path in now:
+                found.setdefault(now[path], day)
+    for path, day in before.items():
+        if path in now:
+            found.setdefault(now[path], day)
+    return found
+
+
 def is_ignored(path: Path) -> bool:
     """Falso só quando o arquivo está em um repositório git que não o ignora."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -125,6 +164,7 @@ def main() -> None:
     ap.add_argument("--saida", type=Path, required=True)
     ap.add_argument("--revisao", type=Path, help="lista local dos nomes que ficariam visíveis")
     ap.add_argument("--aprovados", action="append", type=Path, help="página publicada ou lista de nomes liberados")
+    ap.add_argument("--datas", type=Path, help="datas de alteração anteriores ao primeiro commit")
     ap.add_argument("--pendentes", type=Path, help="onde gravar os nomes que aguardam aprovação")
     args = ap.parse_args()
 
@@ -190,10 +230,15 @@ def main() -> None:
     keys = stable_order(args.vault, notes + ["#" + t for t in tagged])
     index = {k: i for i, k in enumerate(keys)}
 
+    dates = change_dates(args.vault, notes, read_dates(args.datas) if args.datas else {})
+
     def node(key: str) -> dict:
         if key.startswith("#") and key[1:] in tagged:
             return {"g": "t", "n": key} if key[1:] in public_tags else {"g": "t"}
-        return {"g": "n", "n": title(key), "a": area_of(key) if area_of(key) in shown else -1} if key in public else {"g": "n"}
+        if key not in public:
+            return {"g": "n"}
+        dated = {"d": dates[key]} if key in dates else {}
+        return {"g": "n", "n": title(key), "a": area_of(key) if area_of(key) in shown else -1} | dated
 
     data = {"full": args.completo, "areas": [area_label(f) if i in shown else None for i, f in enumerate(areas)],
             "nodes": [node(k) for k in keys], "links": sorted(sorted((index[a], index[b])) for a, b in edges)}
@@ -202,8 +247,8 @@ def main() -> None:
 
     allowed = {title(p) for p in public} | {"#" + t for t in public_tags}
     leaked = {n["n"] for n in data["nodes"] if "n" in n} - allowed
-    if leaked:
-        raise SystemExit(f"{len(leaked)} nomes não autorizados; nada foi gravado.")
+    if leaked or any("d" in n and "n" not in n for n in data["nodes"]):
+        raise SystemExit(f"{len(leaked)} nomes não autorizados ou data em nota sem nome; nada foi gravado.")
 
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     template = (Path(__file__).parent / "modelo.html").read_text(encoding="utf-8")
@@ -237,6 +282,7 @@ def main() -> None:
     print(f"{len(notes)} notas ({len(public)} com nome), {len(tagged)} tags ({len(public_tags)} com nome), {len(edges)} ligações")
     if pending:
         print(f"{len(pending)} nomes aguardam aprovação")
+    print(f"{sum('d' in n for n in data['nodes'])} notas com data de alteração")
     print("Áreas:", ", ".join(a for a in data["areas"] if a))
 
 

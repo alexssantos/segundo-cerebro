@@ -1,11 +1,18 @@
-import type { CSSProperties } from "react"
+import { createContext, useContext, type CSSProperties } from "react"
 
 import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Progress } from "@/components/ui/progress"
 import { cn } from "cn"
 
-export type Row = { key: string; label: string; value?: number | string; color: string; ring?: boolean; share?: number; target: object }
+export type Row = { key: string; label: string; value?: number | string; color: string; heat?: string; ring?: boolean; share?: number; target: object }
 export type Block = { title: string; note?: string; rows: Row[] }
+
+// Com as cores por atividade ligadas, os painéis acompanham o gráfico
+export const HeatContext = createContext(false)
+export function useTint() {
+  const heat = useContext(HeatContext)
+  return (item: { color: string; heat?: string }) => (heat && item.heat) || item.color
+}
 
 export function Dot({ color, ring }: { color: string; ring?: boolean }) {
   return (
@@ -18,13 +25,14 @@ export function Dot({ color, ring }: { color: string; ring?: boolean }) {
 }
 
 export function Rows({ rows, onOpen }: { rows: Row[]; onOpen: (target: object) => void }) {
+  const tint = useTint()
   return (
     <ul className="flex flex-col">
       {rows.map((r) => (
         <li key={r.key}>
           <Item asChild size="xs" className="cursor-pointer flex-nowrap px-2 py-1.5 text-left hover:bg-muted">
             <button type="button" onClick={() => onOpen(r.target)}>
-              <ItemMedia><Dot color={r.color} ring={r.ring} /></ItemMedia>
+              <ItemMedia><Dot color={tint(r)} ring={r.ring} /></ItemMedia>
               <ItemContent className="min-w-0 gap-1.5!">
                 <ItemTitle className="line-clamp-2 font-normal">{r.label}</ItemTitle>
                 {r.share !== undefined && (
@@ -32,7 +40,7 @@ export function Rows({ rows, onOpen }: { rows: Row[]; onOpen: (target: object) =
                     aria-hidden
                     value={r.share}
                     className="[&>[data-slot=progress-indicator]]:bg-(--c)"
-                    style={{ "--c": r.color } as CSSProperties}
+                    style={{ "--c": tint(r) } as CSSProperties}
                   />
                 )}
               </ItemContent>

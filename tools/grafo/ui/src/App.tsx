@@ -12,9 +12,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Toggle } from "@/components/ui/toggle"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
-import { areaRows, blank, full, known, noteBlocks, notes, summary, tagBlocks, view } from "./graph.js"
+import { areaRows, blank, dated, full, HEAT, heatBlocks, known, noteBlocks, notes, summary, tagBlocks, view } from "./graph.js"
 import { cn } from "cn"
-import { Blocks, Dot, Rows } from "./Rows"
+import { Blocks, Dot, HeatContext, Rows } from "./Rows"
 import * as scene from "./scene.js"
 import { SearchBar } from "./SearchBar"
 
@@ -54,6 +54,7 @@ function Insights({ onOpen }: { onOpen: (target: object) => void }) {
           <TabsTrigger value="areas">Áreas</TabsTrigger>
           <TabsTrigger value="notes">Notas</TabsTrigger>
           <TabsTrigger value="tags">Assuntos</TabsTrigger>
+          {dated && <TabsTrigger value="heat">Atividade</TabsTrigger>}
         </TabsList>
       </div>
       <ScrollArea className="flex min-h-0 flex-1 flex-col [&>[data-slot=scroll-area-viewport]]:min-h-0">
@@ -69,6 +70,7 @@ function Insights({ onOpen }: { onOpen: (target: object) => void }) {
           </TabsContent>
           <TabsContent value="notes"><Blocks blocks={noteBlocks} onOpen={onOpen} /></TabsContent>
           <TabsContent value="tags"><Blocks blocks={tagBlocks} onOpen={onOpen} /></TabsContent>
+          {dated && <TabsContent value="heat"><Blocks blocks={heatBlocks} onOpen={onOpen} /></TabsContent>}
         </div>
       </ScrollArea>
     </Tabs>
@@ -83,18 +85,21 @@ export default function App() {
   const [searching, setSearching] = useState(false)
   const [plane, setPlane] = useState(false)
   const [spin, setSpin] = useState(scene.startsTurning)
+  const [heat, setHeat] = useState(false)
   const detail = target && view(target)
 
   const open = useCallback((t: Target, go = true) => {
     scene.aim(t, go)
     setTarget(t)
     setSearching(false)
+    if (t.group?.startsWith("h")) setHeat(true)
     if (!matchMedia("(min-width: 1024px)").matches) setPanel(false)
   }, [])
   const close = useCallback(() => { scene.release(); setTarget(null) }, [])
 
   useEffect(() => scene.mount(canvas.current, (i: number) => (i < 0 ? close() : open({ node: i }, false))), [])
   useEffect(() => { setPanel(wide) }, [wide])
+  useEffect(() => scene.setHeat(heat), [heat])
   useEffect(() => {
     if (wide) scene.setCenter((panel ? 168 : 0) - (target ? 168 : 0), 0)
     else scene.setCenter(0, panel || target ? innerHeight * 0.13 : -innerHeight * 0.05)
@@ -114,6 +119,7 @@ export default function App() {
   const reset = () => { scene.home(); setTarget(null) }
 
   return (
+    <HeatContext value={heat}>
     <TooltipProvider delayDuration={300}>
       <canvas
         ref={canvas}
@@ -139,8 +145,8 @@ export default function App() {
 
         <div className="flex flex-col gap-3 lg:min-h-0 lg:items-end">
           <div role="toolbar" aria-label="Controles do gráfico" className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-xl border bg-card/90 p-1 backdrop-blur-md max-lg:self-start max-sm:self-stretch">
-            <Button variant="outline" onClick={() => setSearching(true)} className="w-60 justify-start font-normal text-muted-foreground max-sm:h-10 max-sm:w-full">
-              <SearchIcon /> Buscar nota ou tag
+            <Button variant="outline" onClick={() => setSearching(true)} className="w-60 justify-start lg:max-xl:w-36 font-normal text-muted-foreground max-sm:h-10 max-sm:w-full">
+              <SearchIcon /> <span>Buscar<span className="lg:max-xl:hidden"> nota ou tag</span></span>
               <KbdGroup className="ml-auto max-sm:hidden"><Kbd>{mac ? "⌘" : "Ctrl"}</Kbd><Kbd>K</Kbd></KbdGroup>
             </Button>
             <Toggle pressed={panel} onPressedChange={(v) => { setPanel(v); if (v && !wide) close() }} className="max-sm:h-10">
@@ -151,6 +157,15 @@ export default function App() {
               <ToggleGroupItem value="3d" className="max-sm:h-10">3D</ToggleGroupItem>
               <ToggleGroupItem value="2d" className="max-sm:h-10">Plano</ToggleGroupItem>
             </ToggleGroup>
+            {dated && (
+              <>
+                <Separator orientation="vertical" className="mx-1 h-5! self-center!" />
+                <ToggleGroup type="single" spacing={1} aria-label="Cores" value={heat ? "heat" : "area"} onValueChange={(v) => { if (v) setHeat(v === "heat") }}>
+                  <ToggleGroupItem value="area" className="max-sm:h-10">Áreas</ToggleGroupItem>
+                  <ToggleGroupItem value="heat" className="max-sm:h-10">Atividade</ToggleGroupItem>
+                </ToggleGroup>
+              </>
+            )}
             <Separator orientation="vertical" className="mx-1 h-5! self-center!" />
             <Hint text={spin ? "Parar de girar" : "Girar"}>
               <Toggle aria-label="Girar" disabled={plane} pressed={spin && !plane} onPressedChange={(v) => { setSpin(v); scene.setSpin(v) }} className="max-sm:size-10">
@@ -170,7 +185,7 @@ export default function App() {
                 <CardAction>
                   <Button variant="ghost" size="icon-sm" aria-label="Fechar" onClick={close}><XIcon /></Button>
                 </CardAction>
-                <Badge variant="outline" className="mt-1 gap-1.5"><Dot color={detail.color} ring={detail.ring} />{detail.badge}</Badge>
+                <Badge variant="outline" className="mt-1 gap-1.5"><Dot color={(heat && detail.heat) || detail.color} ring={detail.ring} />{detail.badge}</Badge>
               </CardHeader>
               <Separator />
               <CardContent className="flex min-h-0 flex-col px-2">
@@ -183,8 +198,9 @@ export default function App() {
         </div>
       </div>
 
-      <div className={cn("pointer-events-none fixed right-4 bottom-4 flex gap-4 text-xs text-muted-foreground max-lg:left-4", detail && "lg:right-88")}>
-        <span className="flex items-center gap-1.5"><Dot color="#eef1f8" /> Nota</span>
+      <div className={cn("pointer-events-none fixed right-4 bottom-4 flex flex-wrap justify-end gap-x-4 gap-y-1 text-xs text-muted-foreground max-lg:left-4", panel && "lg:left-92", detail && "lg:right-92")}>
+        {heat && HEAT.map((h) => <span key={h.n} className="flex items-center gap-1.5"><Dot color={h.c} /> {h.n}</span>)}
+        {!heat && <span className="flex items-center gap-1.5"><Dot color="#eef1f8" /> Nota</span>}
         <span className="flex items-center gap-1.5"><Dot color="#eef1f8" ring /> Tag</span>
         {!full && <span className="flex items-center gap-1.5"><Dot color="#8b91a6" /> Sem nome</span>}
       </div>
@@ -194,7 +210,7 @@ export default function App() {
           <DrawerContent className="h-[46dvh]!" onInteractOutside={(e) => e.preventDefault()}>
             <DrawerHeader className="pb-3 text-left!">
               <DrawerTitle className="flex items-center gap-2">
-                {detail && <Dot color={detail.color} ring={detail.ring} />}{detail ? detail.title : "Destaques"}
+                {detail && <Dot color={(heat && detail.heat) || detail.color} ring={detail.ring} />}{detail ? detail.title : "Destaques"}
               </DrawerTitle>
               <DrawerDescription>{detail ? detail.text : "Toque em uma linha para ver no gráfico."}</DrawerDescription>
             </DrawerHeader>
@@ -209,5 +225,6 @@ export default function App() {
 
       <SearchBar open={searching} onOpenChange={setSearching} onPick={open} />
     </TooltipProvider>
+    </HeatContext>
   )
 }
