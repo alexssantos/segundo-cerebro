@@ -12,11 +12,13 @@ RAG sobre um vault do Obsidian, hospedado no Railway e acessível por agentes vi
 
 As bolinhas marcam os conceitos de AI Engineer usados em cada componente. A versão interativa, com os fluxos e a descrição de cada peça, está em **https://alexssantos.github.io/segundo-cerebro/** (fonte em [`site/`](site/index.html)).
 
-As notas também aparecem como uma **[constelação 3D](https://alexssantos.github.io/segundo-cerebro/constelacao/)**, gerada por [`tools/grafo`](tools/grafo/gerar.py) a partir dos links e tags do vault. Só as notas das pastas escolhidas saem com nome; o conteúdo nunca é gravado, e a página não acessa o servidor nem o banco. Para atualizar:
+As notas também aparecem como uma **[constelação 3D](https://alexssantos.github.io/segundo-cerebro/constelacao/)**, gerada por [`tools/grafo`](tools/grafo/update_constelacao.py) a partir dos links e tags do vault. Só as notas das pastas escolhidas saem com nome; o conteúdo nunca é gravado, e a página não acessa o servidor nem o banco. Para atualizar:
 ```powershell
-python tools/grafo/gerar.py <vault> --publico "<pasta>" --saida site/constelacao/index.html --revisao previa-grafo/nomes-visiveis.md
+python tools/grafo/update_constelacao.py <vault> --publico "<pasta>" --saida site/constelacao/index.html --revisao previa-grafo/nomes-visiveis.md
 ```
 Revise a lista de nomes antes de publicar.
+
+Para atualizar sozinha a cada push do vault, um workflow no repositório do vault roda o mesmo script com `--aprovados`, que recebe a página já publicada. Nome que ainda não está nela sai como ponto sem nome e vai para `--pendentes`; [`aprovar_nomes.py`](tools/grafo/aprovar_nomes.py) mantém essa lista em uma issue do repositório privado, e só o que for marcado lá é publicado.
 
 Cada pasta com 10 notas ou mais vira uma área com cor própria (`--sem-cor "<pasta>"` deixa uma de fora). Com `--completo`, todas as notas saem com nome: é só para uso local, e o script se recusa a gravar essa versão em um arquivo que o git possa versionar.
 

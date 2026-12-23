@@ -1,4 +1,4 @@
-// Os dados entram por um <script> no index.html, que o gerar.py preenche.
+// Os dados entram por um <script> no index.html, que o update_constelacao.py preenche.
 const D = window.DADOS;
 export const full = D.full;
 export const N = D.nodes, L = D.links, near = N.map(() => new Set());
