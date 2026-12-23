@@ -22,7 +22,11 @@ Para atualizar sozinha a cada push do vault, um workflow no repositório do vaul
 
 Cada pasta com 10 notas ou mais vira uma área com cor própria (`--sem-cor "<pasta>"` deixa uma de fora). Com `--completo`, todas as notas saem com nome: é só para uso local, e o script se recusa a gravar essa versão em um arquivo que o git possa versionar.
 
-A interface usa React e [shadcn/ui](https://ui.shadcn.com) e fica em [`tools/grafo/ui`](tools/grafo/ui). O `modelo.html` é o resultado do build; depois de mudar a interface, gere-o de novo:
+O tamanho do ponto acompanha os links: na nota, com outras notas; na tag, com as notas que a usam. A distância vem das ligações e da área, não do conteúdo: ligação dentro da mesma área puxa mais que entre áreas, e todos os pontos se repelem.
+
+As cores "Atividade" vão do vermelho (alterada há pouco) ao azul (parada há mais de 6 meses). A data vem do git, e só acompanha notas com nome. O primeiro commit do vault não conta, por ser a importação; `--datas <arquivo>` informa as datas anteriores a ele, uma por linha, no formato `AAAA-MM-DD<tab>caminho`.
+
+A interface usa React, [Motion](https://motion.dev) e [shadcn/ui](https://ui.shadcn.com) e fica em [`tools/grafo/ui`](tools/grafo/ui). O `modelo.html` é o resultado do build; depois de mudar a interface, gere-o de novo:
 ```powershell
 npm --prefix tools/grafo/ui ci && npm --prefix tools/grafo/ui run build
 ```

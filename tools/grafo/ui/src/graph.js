@@ -17,6 +17,15 @@ all.filter(i => isTag(i) && N[i].n).forEach(i => {
   const top = Object.entries(c).sort((a, b) => b[1] - a[1])[0]; if (top && top[1] / near[i].size > .5) zone[i] = +top[0];
 });
 export const paintOf = i => zone[i] === -2 ? OFF : zone[i] === -1 ? REST : HUE[zone[i]];
+// Atividade: do vermelho (alterada há pouco) ao azul (parada). A tag vale pela nota mais recente que a usa.
+export const HEAT = [{max: 7, c: '#ff3a30', n: 'Até 7 dias'}, {max: 30, c: '#ffa24a', n: 'Até 30 dias'}, {max: 90, c: '#e8dccb', n: 'Até 90 dias'}, {max: 180, c: '#74b2ff', n: 'Até 6 meses'}, {max: Infinity, c: '#2b63f0', n: 'Mais de 6 meses'}];
+const ageOf = i => N[i].d ? Math.max(0, Math.floor((Date.now() - new Date(N[i].d + 'T00:00')) / 864e5)) : NaN;
+export const age = all.map(i => isTag(i) && N[i].n ? Math.min(...notesOf(i).map(ageOf).filter(x => x >= 0)) : ageOf(i)).map(x => Number.isFinite(x) ? x : NaN);
+export const dated = age.some(x => x >= 0), step = days => HEAT.findIndex(h => days <= h.max), warmth = days => HEAT[step(days)]?.c ?? OFF;
+export const heatOf = i => warmth(age[i]);
+const relative = new Intl.RelativeTimeFormat('pt-BR', {numeric: 'auto'});
+export const ago = days => days < 14 ? relative.format(-days, 'day') : days < 60 ? relative.format(-Math.round(days / 7), 'week') : days < 365 ? relative.format(-Math.round(days / 30.4), 'month') : relative.format(-Math.floor(days / 365), 'year');
+const median = list => { const s = list.filter(x => x >= 0).sort((a, b) => a - b); return s.length ? s[s.length >> 1] : NaN; };
 export const notes = all.filter(i => !isTag(i)), known = notes.filter(i => N[i].n), tags = all.filter(i => isTag(i) && N[i].n);
 // Forças: ligações aproximam, todos se repelem, o centro segura. Uma vez em 3D e outra no plano.
 export function layout(dims) {
@@ -44,6 +53,19 @@ export function layout(dims) {
   return p;
 }
 export const P3 = layout(3), P2 = layout(2);
+// Gira o 3D para que, visto de frente, cada ponto já fique perto do seu lugar no plano: a troca percorre menos caminho.
+{
+  let a = 0, b = 0, d = 0; const A = [0, 0, 0, 0, 0, 0];
+  for (const i of all) if (near[i].size) for (let r = 0; r < 2; r++) for (let k = 0; k < 3; k++) A[r * 3 + k] += P2[i * 3 + r] * P3[i * 3 + k];
+  for (let k = 0; k < 3; k++) { a += A[k] * A[k]; b += A[k] * A[3 + k]; d += A[3 + k] * A[3 + k]; }
+  // Fator polar de A: (A·Aᵀ)^(-1/2)·A, com a raiz da matriz 2x2 em forma fechada
+  const s = Math.sqrt(a * d - b * b), t = Math.sqrt(a + d + 2 * s), q = s * t;
+  if (q > 0) {
+    const x = [0, 1, 2].map(k => ((d + s) * A[k] - b * A[3 + k]) / q), y = [0, 1, 2].map(k => ((a + s) * A[3 + k] - b * A[k]) / q);
+    const z = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
+    for (const i of all) { const p = [0, 1, 2].map(k => P3[i * 3 + k]); [x, y, z].forEach((m, r) => { P3[i * 3 + r] = m[0] * p[0] + m[1] * p[1] + m[2] * p[2]; }); }
+  }
+}
 export const reach = p => { const d = N.map((_, i) => near[i].size && Math.hypot(p[i * 3], p[i * 3 + 1], p[i * 3 + 2])).sort((a, b) => a - b); return d[Math.floor(d.length * .985)]; };
 export const R3 = reach(P3), R2 = reach(P2);
 
@@ -57,12 +79,14 @@ export const spreadOf = i => new Set(notesOf(i).map(j => zone[j]).filter(z => z 
 
 // O que os painéis mostram. Cada linha tem um alvo: {node}, {area} ou {group, area?}.
 const order = list => [...list].sort((a, b) => label(a).localeCompare(label(b), 'pt-BR'));
-const row = (i, value) => ({key: 'n' + i, label: label(i), value, color: paintOf(i), ring: isTag(i), target: {node: i}});
+const row = (i, value) => ({key: 'n' + i, label: label(i), value, color: paintOf(i), heat: heatOf(i), ring: isTag(i), target: {node: i}});
 const block = (title, rows, note) => ({title, rows, note});
 const filled = list => list.filter(b => b.rows.length);
 const pick = known.filter(i => !isIndex(i));
 
+const warmthOf = z => median(members(z).map(i => age[i]));
 export function groupIds({group, area}) {
+  if (group[0] === 'h') return known.filter(i => step(age[i]) === +group[1]);
   const from = area === undefined ? known : members(area);
   return group === 'outras' ? members(-1) : from.filter(group === 'soltas' ? alone : thin);
 }
@@ -72,20 +96,24 @@ const attention = area => [['soltas', 'Sem ligação com outra nota'], ['poucas'
 export function view(t) {
   if (t.node !== undefined) {
     const i = t.node, list = order([...near[i]].filter(j => N[j].n)), hidden = near[i].size - list.length;
-    return {title: label(i), color: paintOf(i), ring: isTag(i), badge: zone[i] >= 0 ? named(zone[i]) : isTag(i) ? 'Tag' : 'Nota',
-      text: plural(near[i].size, 'ligação', 'ligações') + (hidden ? `, ${hidden} sem nome` : ''),
+    return {title: label(i), color: paintOf(i), heat: heatOf(i), ring: isTag(i), badge: zone[i] >= 0 ? named(zone[i]) : isTag(i) ? 'Tag' : 'Nota',
+      text: plural(near[i].size, 'ligação', 'ligações') + (hidden ? `, ${hidden} sem nome` : '') + (age[i] >= 0 ? `. ${isTag(i) ? 'Usada em nota alterada' : 'Alterada'} ${ago(age[i])}` : ''),
       blocks: filled([block('Notas', list.filter(j => !isTag(j)).map(j => row(j))), block('Assuntos', list.filter(isTag).map(j => row(j)))])};
   }
   if (t.area !== undefined) {
     const a = areas.find(a => a.i === t.area), list = members(a.i), uses = i => notesOf(i).filter(j => zone[j] === a.i).length;
     const inner = L.filter(([x, y]) => !isTag(x) && !isTag(y) && zone[x] === a.i && zone[y] === a.i).length;
     const talks = [...cross].filter(([k]) => k.split(',').includes(String(a.i))).sort((x, y) => y[1] - x[1]).map(([k, n]) => {
-      const o = areas.find(z => z.i === +k.split(',').find(z => +z !== a.i)); return {key: 'a' + o.i, label: o.n, value: n, color: o.c, target: {area: o.i}};
+      const o = areas.find(z => z.i === +k.split(',').find(z => +z !== a.i)); return {key: 'a' + o.i, label: o.n, value: n, color: o.c, heat: warmth(warmthOf(o.i)), target: {area: o.i}};
     });
-    return {title: a.n, color: a.c, badge: 'Área', text: `${plural(list.length, 'nota', 'notas')} e ${plural(inner, 'ligação', 'ligações')} entre elas`, blocks: filled([
+    return {title: a.n, color: a.c, heat: warmth(warmthOf(a.i)), badge: 'Área', text: `${plural(list.length, 'nota', 'notas')} e ${plural(inner, 'ligação', 'ligações')} entre elas` + (dated ? `. Metade foi alterada ${ago(warmthOf(a.i))} ou depois` : ''), blocks: filled([
       block('Assuntos principais', sortBy(tags, uses).slice(0, 6).map(([i, n]) => row(i, n)), 'Tags, por número de notas'),
       block('Notas mais ligadas', sortBy(list.filter(i => !isIndex(i)), i => notesOf(i).length).slice(0, 6).map(([i, n]) => row(i, n))),
       block('Conversa com', talks, 'Ligações com outras áreas'), block('Pedem atenção', full ? attention(a.i) : [])])};
+  }
+  if (t.group[0] === 'h') {
+    const h = HEAT[+t.group[1]], ids = groupIds(t).sort((a, b) => age[a] - age[b]);
+    return {title: h.n, text: 'Notas pela data da última alteração', color: h.c, badge: plural(ids.length, 'nota', 'notas'), blocks: [block('Notas', ids.map(i => row(i, ago(age[i]))))]};
   }
   const [title, text] = {outras: ['Outras', 'Pastas com poucas notas ou sem cor própria'], soltas: ['Notas soltas', 'Não ligam nem são ligadas a outra nota'],
     poucas: ['Poucas tags', 'O mínimo são 3: área, assunto e propósito']}[t.group], ids = groupIds(t);
@@ -94,8 +122,8 @@ export function view(t) {
 
 const size = areas.map(a => ({a, n: members(a.i).length})).sort((x, y) => y.n - x.n), others = members(-1).length, most = Math.max(...size.map(x => x.n), others);
 export const blank = notes.length - known.length;
-export const areaRows = size.map(({a, n}) => ({key: 'a' + a.i, label: a.n, value: n, color: a.c, share: n / most * 100, target: {area: a.i}}));
-if (others) areaRows.push({key: 'outras', label: 'Outras', value: others, color: REST, share: others / most * 100, target: {group: 'outras'}});
+export const areaRows = size.map(({a, n}) => ({key: 'a' + a.i, label: a.n, value: n, color: a.c, heat: warmth(warmthOf(a.i)), share: n / most * 100, target: {area: a.i}}));
+if (others) areaRows.push({key: 'outras', label: 'Outras', value: others, color: REST, heat: warmth(warmthOf(-1)), share: others / most * 100, target: {group: 'outras'}});
 
 export const summary = [];
 {
@@ -112,6 +140,15 @@ export const noteBlocks = filled([
 export const tagBlocks = filled([
   block('Mais usados', sortBy(tags, i => notesOf(i).length).slice(0, 8).map(([i, n]) => row(i, n)), 'Tags, por número de notas'),
   block('Cruzam áreas', sortBy(tags, spreadOf).filter(x => x[1] > 1).sort((a, b) => b[1] - a[1] || near[b[0]].size - near[a[0]].size).slice(0, 6).map(([i, n]) => row(i, `${n} áreas`)))]);
+
+export const areaHeat = z => warmth(warmthOf(z));
+const perStep = HEAT.map((_, k) => groupIds({group: 'h' + k}).length), top = Math.max(1, ...perStep);
+const byAge = pick.filter(i => age[i] >= 0).sort((a, b) => age[a] - age[b]);
+export const heatBlocks = dated ? filled([
+  block('Última alteração', HEAT.map((h, k) => ({key: 'h' + k, label: h.n, value: perStep[k], color: h.c, share: perStep[k] / top * 100, target: {group: 'h' + k}})), 'Quantas notas em cada faixa'),
+  block('Áreas, da mais quente à mais fria', areas.map(a => [a, warmthOf(a.i)]).filter(x => x[1] >= 0).sort((x, y) => x[1] - y[1]).map(([a, d]) => ({key: 'a' + a.i, label: a.n, value: ago(d), color: warmth(d), target: {area: a.i}})), 'Metade das notas da área mudou nesse prazo'),
+  block('Muito ligadas e paradas', sortBy(byAge.filter(i => age[i] > 90), i => notesOf(i).length).filter(x => x[1] > 2).slice(0, 5).map(([i]) => ({...row(i, ago(age[i])), color: heatOf(i)})), 'Outras notas dependem delas: vale revisar'),
+  block('Alteradas por último', byAge.slice(0, 5).map(i => ({...row(i, ago(age[i])), color: heatOf(i)})))]) : [];
 
 // Busca: sem acento e sem maiúscula. O nome exato vem primeiro; começo do nome vale mais que começo de palavra, que vale mais que o meio.
 export const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
