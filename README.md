@@ -12,6 +12,12 @@ RAG sobre um vault do Obsidian, hospedado no Railway e acessível por agentes vi
 
 As bolinhas marcam os conceitos de AI Engineer usados em cada componente. A versão interativa, com os fluxos e a descrição de cada peça, está em **https://alexssantos.github.io/segundo-cerebro/** (fonte em [`site/`](site/index.html)).
 
+As notas também aparecem como uma **[constelação 3D](https://alexssantos.github.io/segundo-cerebro/constelacao/)**, gerada por [`tools/grafo`](tools/grafo/gerar.py) a partir dos links e tags do vault. Só as notas das pastas escolhidas saem com nome; o conteúdo nunca é gravado, e a página não acessa o servidor nem o banco. Para atualizar:
+```powershell
+python tools/grafo/gerar.py <vault> --publico "<pasta>" --saida site/constelacao/index.html --revisao previa-grafo/nomes-visiveis.md
+```
+Revise a lista de nomes antes de publicar.
+
 ## Como funciona
 
 - **Fonte da verdade:** o repositório Git do vault. O serviço mantém um clone em `/data/vault` (volume).
