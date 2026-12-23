@@ -19,7 +19,7 @@ public sealed class VaultOptions
     public string[] Exclude { get; set; } = ["private/"];
 
     /// <summary>Fallback sync interval, in minutes, for missed webhooks. 0 disables it.</summary>
-    public int SyncIntervalMinutes { get; set; } = 15;
+    public int SyncIntervalMinutes { get; set; } = 720;
 }
 
 public sealed class EmbeddingOptions

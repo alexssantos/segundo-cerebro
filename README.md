@@ -15,7 +15,7 @@ As bolinhas marcam os conceitos de AI Engineer usados em cada componente. A vers
 ## Como funciona
 
 - **Fonte da verdade:** o repositório Git do vault. O serviço mantém um clone em `/data/vault` (volume).
-- **Gatilhos de sync:** webhook `push` do GitHub, inicialização do serviço, timer de reserva (`Vault__SyncIntervalMinutes`, padrão 15) e `POST /admin/reindex`.
+- **Gatilhos de sync:** webhook `push` do GitHub, inicialização do serviço, timer de reserva (`Vault__SyncIntervalMinutes`, padrão 720, ou 12 horas) e `POST /admin/reindex`.
   Pedidos simultâneos se fundem num único sync até o HEAD mais recente.
 - **Sync incremental:** `git diff --name-status` entre o último sha indexado e o HEAD. Só os chunks com hash novo vão para a API de embeddings.
   O `last_sha` só é gravado depois de tudo dar certo, então uma falha é refeita pelo próximo gatilho.

@@ -198,7 +198,7 @@ const N = [
    d:'O código do servidor, com histórico.',li:['Fica separado do repositório de notas.']},
   {id:'hooks',x:c1,y:r1,t:'Webhook',s:['assinatura HMAC'],f:'sync',
    d:'Recebe o aviso de push do GitHub e enfileira uma sincronização.',li:['Só aceita avisos com assinatura HMAC-SHA256 válida.']},
-  {id:'timer',x:c1,y:r2,t:'Timer',s:['a cada 15 min'],f:'sync',
+  {id:'timer',x:c1,y:r2,t:'Timer',s:['a cada 12 h'],f:'sync',
    d:'Rede de segurança para avisos perdidos.',li:['Enfileira uma sincronização de tempos em tempos.','Também roda quando o serviço inicia.']},
   {id:'admin',x:c1,y:r3,t:'Administração',s:['acesso restrito'],f:'sync',
    d:'Operações restritas ao dono do sistema.',li:['Reindexação completa.','Criação e revogação de tokens de agente.','Status da última sincronização.']},
