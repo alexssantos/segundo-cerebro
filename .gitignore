@@ -5,3 +5,5 @@ obj/
 .env
 TestResults/
 *.swp
+# Versão completa da página, com detalhes do ambiente: só local
+docs/arquitetura.html

@@ -1,4 +1,4 @@
-# obsidian-rag
+# Segundo cérebro
 
 RAG sobre um vault do Obsidian, hospedado no Railway e acessível por agentes via **MCP** (Streamable HTTP) e **REST**.
 .NET 10 (LTS) · ASP.NET Core · Postgres + pgvector · SDK oficial MCP C#.
@@ -10,7 +10,7 @@ RAG sobre um vault do Obsidian, hospedado no Railway e acessível por agentes vi
   <img alt="O vault Obsidian vai por git push ao GitHub; o rag-server no Railway busca o repositório, indexa no Postgres com pgvector e atende os agentes por MCP." src="docs/arquitetura-light.svg">
 </picture>
 
-As bolinhas marcam os conceitos de AI Engineer usados em cada componente. A versão interativa, com os fluxos e a descrição de cada peça, está em [`docs/arquitetura.html`](docs/arquitetura.html): baixe o arquivo e abra no navegador.
+As bolinhas marcam os conceitos de AI Engineer usados em cada componente. A versão interativa, com os fluxos e a descrição de cada peça, está em **https://alexssantos.github.io/segundo-cerebro/** (fonte em [`site/`](site/index.html)).
 
 ## Como funciona
 
@@ -60,7 +60,7 @@ O OpenAPI fica em `/openapi/v1.json`.
    | `Vault__RepoUrl` | `https://github.com/<usuario>/<vault>.git` |
    | `Vault__Branch` | `main` |
    | `Vault__GitToken` | Token *fine-grained* só deste repositório, **Contents: Read-only** |
-   | `Vault__Exclude__0` | `private/` (adicione `__1`, `__2`...). No vault do Alex: `graphify-out/`, `Z9 - ⚙️ Vault/Archive/`, `Z9 - ⚙️ Vault/System/Templates/` |
+   | `Vault__Exclude__0` | `private/` (adicione `__1`, `__2`...). Ex.: `Archive/`, `Templates/` |
    | `Embeddings__BaseUrl` | `https://api.openai.com/v1` ou `https://api.voyageai.com/v1` |
    | `Embeddings__ApiKey` | Chave do provedor |
    | `Embeddings__Model` | `text-embedding-3-small` (1536) ou `voyage-3.5` (1024) |
