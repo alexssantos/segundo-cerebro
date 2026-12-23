@@ -1,0 +1,31 @@
+name: CI
+
+# Roda em todo pull request. O deploy.yml chama este mesmo arquivo antes de publicar.
+on:
+  pull_request:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    name: Testes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test tests/ObsidianRag.Tests -c Release
+
+  imagem:
+    name: Imagem Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      # O Railway constrói a partir deste Dockerfile; aqui só conferimos que ele compila.
+      - run: docker build .
