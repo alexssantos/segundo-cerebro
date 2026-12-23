@@ -169,7 +169,7 @@ export function mount(canvas, pick) {
 export function aim(t, go) {
   over = -1;
   if (t.node !== undefined) { focus = {...nodeFocus(t.node), at: k => pos(t.node, k)}; if (go) goalZoom = Math.max(goalZoom, 1.9); }
-  else if (t.group) { const ids = new Set(groupIds(t)); focus = {ids, hot: (a, b) => ids.has(a) && ids.has(b)}; goalZoom = 1; pan.fill(0); }
+  else if (t.group) { const ids = new Set(groupIds(t)); const list = [...ids]; focus = {ids, hot: (a, b) => ids.has(a) && ids.has(b), at: k => list.reduce((s, i) => s + pos(i, k), 0) / Math.max(1, list.length)}; goalZoom = 1; }
   else { const ids = new Set(all.filter(i => zone[i] === t.area)), m = mids.find(m => m.a.i === t.area); focus = {area: t.area, ids, hot: (a, b) => ids.has(a) && ids.has(b), at: k => mix(m.c3[k], m.c2[k])}; goalZoom = 1.7; }
   wake();
 }
