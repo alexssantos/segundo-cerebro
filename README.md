@@ -3,13 +3,14 @@
 RAG sobre um vault do Obsidian, hospedado no Railway e acessível por agentes via **MCP** (Streamable HTTP) e **REST**.
 .NET 10 (LTS) · ASP.NET Core · Postgres + pgvector · SDK oficial MCP C#.
 
-```
-Obsidian (obsidian-git) ──push──▶ GitHub (repo privado) ──webhook──▶ rag-server (Railway)
-                                                                    │  git fetch → diff → parse → chunks → embeddings
-                                                                    ▼
-                                                          Postgres + pgvector (rede privada)
-Agentes (Claude Code local/remoto, Agent SDK, scripts) ──Bearer──▶ /mcp  ·  /api
-```
+## Arquitetura
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/arquitetura-dark.svg">
+  <img alt="O vault Obsidian vai por git push ao GitHub; o rag-server no Railway busca o repositório, indexa no Postgres com pgvector e atende os agentes por MCP." src="docs/arquitetura-light.svg">
+</picture>
+
+As bolinhas marcam os conceitos de AI Engineer usados em cada componente. A versão interativa, com os fluxos e a descrição de cada peça, está em [`docs/arquitetura.html`](docs/arquitetura.html): baixe o arquivo e abra no navegador.
 
 ## Como funciona
 
