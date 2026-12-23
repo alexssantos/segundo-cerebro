@@ -1,0 +1,160 @@
+"""Gera a página estática do grafo de um vault Obsidian.
+
+Só as notas dentro de --publico saem com nome. As demais viram pontos sem nome, pasta ou tag:
+o nome é descartado aqui, antes de o arquivo existir, e não escondido pela página.
+O conteúdo das notas nunca é gravado.
+
+Uso:
+  python gerar.py <vault> --publico "Pasta" --saida pagina.html [--revisao lista.md]
+"""
+import argparse
+import json
+import random
+import re
+import subprocess
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path, PurePosixPath
+from urllib.parse import unquote
+
+FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---\s*(?:\n|\Z)", re.S)
+CODE = re.compile(r"```.*?(?:```|\Z)|`[^`\n]*`|%%.*?%%", re.S)
+WIKILINK = re.compile(r"\[\[([^\]|#^]+)")
+MDLINK = re.compile(r"\]\(<?([^)>#]+\.md)[^)]*\)")
+TAG = re.compile(r"(?:(?<=\s)|^)#([\w/-]*[^\W\d][\w/-]*)", re.M)
+
+
+def list_notes(vault: Path) -> list[str]:
+    """Notas do vault, respeitando o .gitignore e pulando pastas ocultas, como o Obsidian."""
+    out = subprocess.run(
+        ["git", "-C", str(vault), "ls-files", "-z", "-co", "--exclude-standard", "*.md"],
+        check=True, capture_output=True).stdout.decode("utf-8")
+    paths = {p for p in out.split("\0") if p and not any(s.startswith(".") for s in p.split("/"))}
+    return sorted(p for p in paths if (vault / p).is_file())
+
+
+def frontmatter_tags(front: str) -> set[str]:
+    found, inside = set(), False
+    for line in front.splitlines():
+        head = re.match(r"tags?\s*:\s*(.*)$", line, re.I)
+        if head:
+            inside = True
+            found.update(re.split(r"[,\s]+", head[1].strip().strip("[]")))
+        elif inside and (item := re.match(r"\s*-\s+(.+)$", line)):
+            found.add(item[1])
+        else:
+            inside = False
+    clean = {t.strip().strip("\"'").lstrip("#").lower() for t in found}
+    return {t for t in clean if t and not t.isdigit()}
+
+
+def parse(text: str) -> tuple[set[str], set[str]]:
+    match = FRONTMATTER.match(text)
+    front = match[1] if match else ""
+    body = CODE.sub(" ", text[match.end():] if match else text)
+    links = {m.strip() for m in WIKILINK.findall(front + "\n" + body)}
+    links |= {unquote(m.strip()) for m in MDLINK.findall(body) if "://" not in m}
+    tags = frontmatter_tags(front) | {t.strip("/").lower() for t in TAG.findall(body)}
+    return links, tags
+
+
+def title(path: str) -> str:
+    return PurePosixPath(path).name.removesuffix(".md").removesuffix(".excalidraw")
+
+
+def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("vault", type=Path)
+    ap.add_argument("--publico", action="append", required=True, help="pasta cujas notas saem com nome")
+    ap.add_argument("--ocultar", action="append", default=[], help="nota de uma pasta pública que deve ficar sem nome")
+    ap.add_argument("--saida", type=Path, required=True)
+    ap.add_argument("--revisao", type=Path, help="lista local dos nomes que ficariam visíveis")
+    args = ap.parse_args()
+
+    notes = list_notes(args.vault)
+    prefixes = tuple(p.strip("/") + "/" for p in args.publico)
+    unknown = [o for o in args.ocultar if o not in {title(p) for p in notes}]
+    if unknown:
+        raise SystemExit(f"--ocultar não encontrou: {unknown}")
+    public = {p for p in notes if p.startswith(prefixes) and title(p) not in args.ocultar}
+    if not public:
+        raise SystemExit("Nenhuma nota nas pastas públicas; confira --publico.")
+
+    by_path = {p.removesuffix(".md").lower(): p for p in notes}
+    by_name = defaultdict(list)
+    for p in notes:
+        by_name[PurePosixPath(p).name.removesuffix(".md").lower()].append(p)
+
+    def resolve(target: str, source: str) -> str | None:
+        key = target.strip("/").removesuffix(".md").lower()
+        relative = str(PurePosixPath(source).parent / key).lower()
+        if hit := by_path.get(key) or by_path.get(relative):
+            return hit
+        same = by_name.get(key.rsplit("/", 1)[-1], [])
+        same = [p for p in same if p.removesuffix(".md").lower().endswith(key)]
+        return min(same, key=lambda p: (p.count("/"), p)) if same else None
+
+    edges, tagged = set(), defaultdict(set)
+    for path in notes:
+        links, tags = parse((args.vault / path).read_text(encoding="utf-8", errors="replace"))
+        for target in links:
+            if (hit := resolve(target, path)) and hit != path:
+                edges.add(tuple(sorted((path, hit))))
+        for tag in tags:
+            tagged[tag].add(path)
+
+    # Uma tag só sai com nome se nenhuma nota privada a usa.
+    public_tags = {t for t, users in tagged.items() if users <= public}
+    edges |= {(p, "#" + t) for t, users in tagged.items() for p in users}
+
+    # A ordem é embaralhada para a posição na lista não sugerir nome nem pasta.
+    keys = notes + ["#" + t for t in tagged]
+    random.SystemRandom().shuffle(keys)
+    index = {k: i for i, k in enumerate(keys)}
+
+    def node(key: str) -> dict:
+        if key.startswith("#") and key[1:] in tagged:
+            return {"g": "t", "n": key} if key[1:] in public_tags else {"g": "t"}
+        return {"g": "p", "n": title(key)} if key in public else {"g": "x"}
+
+    data = {"nodes": [node(k) for k in keys], "links": sorted(sorted((index[a], index[b])) for a, b in edges)}
+
+    allowed = {title(p) for p in public} | {"#" + t for t in public_tags}
+    leaked = {n["n"] for n in data["nodes"] if "n" in n} - allowed
+    if leaked:
+        raise SystemExit(f"{len(leaked)} nomes não autorizados; nada foi gravado.")
+
+    payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    template = (Path(__file__).parent / "modelo.html").read_text(encoding="utf-8")
+    if template.count("/*DADOS*/null") != 1:
+        raise SystemExit("modelo.html precisa ter exatamente um /*DADOS*/null.")
+    args.saida.parent.mkdir(parents=True, exist_ok=True)
+    args.saida.write_text(template.replace("/*DADOS*/null", payload), encoding="utf-8", newline="\n")
+
+    if args.revisao:
+        shared = {t for t in tagged if t not in public_tags}
+        reasons = defaultdict(list)
+        for a, b in edges:
+            for one, other in ((a, b), (b, a)):
+                if one in public and other in by_path.values() and other not in public:
+                    reasons[one].append("liga a nota privada")
+        lines = ["# Nomes que ficariam públicos", "", f"{len(public)} notas e {len(public_tags)} tags.", ""]
+        folders = defaultdict(list)
+        for p in public:
+            folders[str(PurePosixPath(p).parent)].append(p)
+        for folder in sorted(folders):
+            lines += [f"## {folder}", ""]
+            for p in sorted(folders[folder]):
+                why = "; ".join(f"{r} ({n}x)" if n > 1 else r for r, n in Counter(reasons[p]).items())
+                lines.append(f"- {title(p)}" + (f" — *{why}*" if why else ""))
+            lines.append("")
+        lines += ["## Tags com nome", "", ", ".join(f"`#{t}`" for t in sorted(public_tags)) or "Nenhuma.", ""]
+        lines += ["## Tags que ficam sem nome", "", ", ".join(f"`#{t}`" for t in sorted(shared)) or "Nenhuma.", ""]
+        args.revisao.write_text("\n".join(lines), encoding="utf-8", newline="\n")
+
+    print(f"{len(notes)} notas ({len(public)} com nome), {len(tagged)} tags ({len(public_tags)} com nome), {len(edges)} ligações")
+
+
+if __name__ == "__main__":
+    main()

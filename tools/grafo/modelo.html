@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Constelação do segundo cérebro</title>
+<meta name="description" content="As notas de um vault Obsidian como uma constelação 3D. Só as notas de tecnologia têm nome.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--sky:#05070d;--ink:#eef1f8;--mut:#a3abc0;--line:#2b3247;--card:#0d111cee;--mint:#b8f5d0;--p:#7fb0ff;--t:#b8f5d0;--x:#8b91a6}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--sky);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.1;margin:0;font-weight:700}
+h1{font-size:clamp(24px,3vw,38px)}h2{font-size:19px;overflow-wrap:anywhere}
+p{margin:0}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-4px}
+canvas.hot{cursor:pointer}canvas.drag{cursor:grabbing}
+.top{position:fixed;inset:0 0 auto;padding:22px max(24px,3vw);display:flex;flex-wrap:wrap;gap:14px 32px;justify-content:space-between;align-items:flex-start;pointer-events:none}
+.top>*{pointer-events:auto}
+.intro{max-width:400px;pointer-events:none}
+.intro p{margin-top:8px;font-size:15px;color:var(--mut)}
+.intro a{display:inline-block;padding:8px 0;font-size:15px;color:var(--mint);pointer-events:auto}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input{font:16px Inter,sans-serif;height:44px;width:230px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+input::placeholder{color:var(--mut)}
+button{font:500 15px Inter,sans-serif;min-height:44px;padding:0 15px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--mut)}
+button[aria-pressed=true]{background:var(--mint);border-color:var(--mint);color:#07130c}
+:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+.legend{position:fixed;left:max(24px,3vw);bottom:20px;display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--mut);pointer-events:none}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;background:var(--c);box-shadow:0 0 8px var(--c)}
+aside{position:fixed;right:max(24px,3vw);top:96px;width:300px;max-height:calc(100% - 130px);display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--card)}
+aside[hidden]{display:none}
+aside header{display:flex;gap:10px;justify-content:space-between;align-items:flex-start}
+aside header button{min-height:36px;padding:0 12px;font-size:14px;flex:none}
+aside p{color:var(--mut);font-size:15px;margin-top:8px}
+aside ul{list-style:none;margin:10px 0 0;padding:0;overflow:auto}
+aside li button{width:100%;text-align:left;border:0;border-radius:8px;padding:8px 10px;min-height:40px;font-size:14px;line-height:1.35;background:none;overflow-wrap:anywhere}
+aside li button:hover{background:#1a2133}
+@media(max-width:820px){
+.top{padding:14px 16px}.intro p{font-size:14px;margin-top:4px}input{width:100%}.bar{width:100%}
+aside{left:12px;right:12px;top:auto;bottom:12px;width:auto;max-height:38%}
+.legend{left:16px;bottom:14px}aside:not([hidden])~.legend{display:none}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" role="application" aria-label="Constelação das notas. Setas giram, mais e menos aproximam, Esc limpa a seleção. Use a busca para ir a uma nota."></canvas>
+<div class="top">
+  <div class="intro"><h1>Constelação do segundo cérebro</h1><p id="lead"></p><a href="../">Ver a arquitetura</a></div>
+  <div class="bar">
+    <input id="q" type="search" list="names" placeholder="Buscar nota ou tag" aria-label="Buscar nota ou tag" autocomplete="off">
+    <datalist id="names"></datalist>
+    <button id="m3" aria-pressed="true">3D</button>
+    <button id="m2" aria-pressed="false">Plano</button>
+    <button id="spin" aria-pressed="true">Girar</button>
+    <button id="fit">Ver tudo</button>
+  </div>
+</div>
+<aside id="panel" aria-live="polite" hidden></aside>
+<div class="legend">
+  <span><i style="--c:var(--p)"></i>Nota de tecnologia</span>
+  <span><i style="--c:var(--t)"></i>Tag</span>
+  <span><i style="--c:var(--x)"></i>Nota ou tag sem nome</span>
+</div>
+<script>
+{
+const D = /*DADOS*/null;
+const $ = id => document.getElementById(id), cv = $('c'), cx = cv.getContext('2d');
+const N = D.nodes, L = D.links, near = N.map(() => new Set());
+L.forEach(([a, b]) => { near[a].add(b); near[b].add(a); });
+const label = i => N[i].n || (N[i].g === 't' ? 'Tag sem nome' : 'Nota privada');
+const tint = n => n.n ? n.g : 'x';
+$('lead').textContent = `${N.filter(n => n.g !== 't').length} notas e suas ligações em um vault Obsidian. As de tecnologia têm nome; as outras são só pontos de luz.`;
+
+// Forças: ligações aproximam, todos se repelem, o centro segura. Uma vez em 3D e outra no plano.
+function layout(dims) {
+  const n = N.length, p = new Float64Array(n * 3), v = new Float64Array(n * 3), push = dims === 3 ? 330 : 150;
+  for (let i = 0; i < n; i++) {
+    const a = i * 2.39996, r = 14 * (dims === 3 ? Math.cbrt(i + .5) * 1.6 : Math.sqrt(i + .5)), c = dims === 3 ? 1 - 2 * ((i * .618034) % 1) : 0, s = Math.sqrt(1 - c * c);
+    p[i * 3] = r * s * Math.cos(a); p[i * 3 + 1] = r * s * Math.sin(a); p[i * 3 + 2] = r * c;
+  }
+  for (let al = 1; al > .006; al *= .974) {
+    for (const [a, b] of L) {
+      const i = a * 3, j = b * 3, da = near[a].size, db = near[b].size;
+      const x = p[j] + v[j] - p[i] - v[i] || .01, y = p[j + 1] + v[j + 1] - p[i + 1] - v[i + 1] || .01, z = p[j + 2] + v[j + 2] - p[i + 2] - v[i + 2];
+      const l = Math.sqrt(x * x + y * y + z * z), k = (l - 44) / l * al / Math.min(da, db), w = da / (da + db), u = 1 - w;
+      v[j] -= x * k * w; v[j + 1] -= y * k * w; v[j + 2] -= z * k * w; v[i] += x * k * u; v[i + 1] += y * k * u; v[i + 2] += z * k * u;
+    }
+    for (let i = 0; i < n * 3; i += 3) for (let j = i + 3; j < n * 3; j += 3) {
+      const x = p[j] - p[i], y = p[j + 1] - p[i + 1], z = p[j + 2] - p[i + 2], f = push * al / Math.max(x * x + y * y + z * z, 40);
+      v[i] -= x * f; v[i + 1] -= y * f; v[i + 2] -= z * f; v[j] += x * f; v[j + 1] += y * f; v[j + 2] += z * f;
+    }
+    for (let i = 0; i < n * 3; i++) { v[i] = (v[i] - p[i] * .06 * al) * .6; p[i] += v[i]; }
+  }
+  return p;
+}
+const P3 = layout(3), P2 = layout(2);
+const reach = p => { const d = N.map((_, i) => Math.hypot(p[i * 3], p[i * 3 + 1], p[i * 3 + 2])).sort((a, b) => a - b); return d[Math.floor(d.length * .88)]; };
+const R3 = reach(P3), R2 = reach(P2);
+
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let W = 1, H = 1, F = 1, flat = 0, goalFlat = 0, yaw = .5, pitch = -.25, spin = !calm, sel = -1, over = -1, follow = false, shift = 0;
+let zoomK = 1, goalZoom = 1; const T = [0, 0, 0], pan = [0, 0, 0];
+const pos = (i, k) => P3[i * 3 + k] + (P2[i * 3 + k] - P3[i * 3 + k]) * flat;
+const S = N.map((n, i) => ({i, x: 0, y: 0, z: 0, k: 0, r: 2.3 + Math.sqrt(near[i].size) * 1.55}));
+
+const RGB = {p: '127,176,255', t: '184,245,208', x: '139,145,166'};
+const glow = Object.fromEntries(Object.entries(RGB).map(([g, c]) => {
+  const s = document.createElement('canvas'); s.width = s.height = 96; const q = s.getContext('2d'), d = q.createRadialGradient(48, 48, 0, 48, 48, 48), soft = g === 'x' ? .5 : 1;
+  d.addColorStop(0, g === 'x' ? 'rgba(200,205,222,.95)' : '#fff'); d.addColorStop(.14, `rgba(${c},1)`); d.addColorStop(.24, `rgba(${c},${.42 * soft})`); d.addColorStop(.55, `rgba(${c},${.1 * soft})`); d.addColorStop(1, `rgba(${c},0)`);
+  q.fillStyle = d; q.fillRect(0, 0, 96, 96); return [g, s];
+}));
+// Estrelas de fundo, muito distantes: só giram com a câmera
+const sky = Array.from({length: 420}, (_, i) => { const c = 1 - 2 * ((i + .5) / 420), a = i * 2.39996 + Math.sin(i * 12.9) * .9, s = Math.sqrt(1 - c * c); return [s * Math.cos(a), c, s * Math.sin(a), .12 + Math.abs(Math.sin(i * 78.2)) * .4]; });
+
+function project() {
+  const R = R3 + (R2 - R3) * flat, dist = R * 2.1 / zoomK, y = yaw * (1 - flat), q = pitch * (1 - flat), cy = Math.cos(y), sy = Math.sin(y), cq = Math.cos(q), sq = Math.sin(q);
+  for (const s of S) {
+    const x = pos(s.i, 0) - T[0], h = pos(s.i, 1) - T[1], d = pos(s.i, 2) - T[2], x1 = x * cy + d * sy, d1 = d * cy - x * sy, y1 = h * cq - d1 * sq, z = h * sq + d1 * cq + dist;
+    s.z = z; s.k = z > R * .06 ? F / z : 0; s.x = W / 2 + shift + x1 * s.k; s.y = H / 2 + y1 * s.k;
+    s.a = Math.min(1, Math.max(.2, 1.12 - (z - dist + R) / (2 * R) * .8 * (1 - flat)));
+  }
+  return {cy, sy, cq, sq};
+}
+let last = 0, idle = 0;
+function frame(now) {
+  const dt = Math.min(50, now - last); last = now;
+  const ease = calm ? 1 : 1 - Math.exp(-dt / 170), before = [flat, zoomK, shift, ...T].join();
+  flat += (goalFlat - flat) * ease; if (Math.abs(goalFlat - flat) < .001) flat = goalFlat;
+  zoomK += (goalZoom - zoomK) * ease; if (Math.abs(goalZoom - zoomK) < .001) zoomK = goalZoom;
+  const side = !$('panel').hidden && W > 820 ? -150 : 0; shift += (side - shift) * ease; if (Math.abs(side - shift) < .5) shift = side;
+  for (let k = 0; k < 3; k++) { const g = follow ? pos(sel, k) : pan[k]; T[k] += (g - T[k]) * ease; if (Math.abs(g - T[k]) < .05) T[k] = g; }
+  const turning = spin && !goalFlat && over < 0 && !fingers.size; if (turning) yaw += dt * .00009;
+  if (turning || before !== [flat, zoomK, shift, ...T].join()) idle = 0;
+  if (idle++ < 3) paint();
+  requestAnimationFrame(frame);
+}
+const wake = () => { idle = 0; };
+
+function paint() {
+  const cam = project(), d = Math.min(2, devicePixelRatio || 1), f = over >= 0 ? over : sel, on = i => f < 0 || i === f || near[f].has(i);
+  cx.setTransform(d, 0, 0, d, 0, 0); cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1; cx.fillStyle = '#05070d'; cx.fillRect(0, 0, W, H);
+  cx.fillStyle = '#cfd8ee';
+  for (const [x, y, z, a] of sky) {
+    const x1 = x * cam.cy + z * cam.sy, z1 = z * cam.cy - x * cam.sy, y1 = y * cam.cq - z1 * cam.sq, z2 = y * cam.sq + z1 * cam.cq; if (z2 < .1) continue;
+    cx.globalAlpha = a; cx.fillRect(W / 2 + x1 / z2 * F, H / 2 + y1 / z2 * F, 1.3, 1.3);
+  }
+  cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = 1;
+  const step = 6, far = Array.from({length: step}, () => []), lit = [];
+  for (const [a, b] of L) { const s = S[a], t = S[b]; if (!s.k || !t.k) continue; if (f >= 0 && (a === f || b === f)) lit.push(s, t); else far[Math.min(step - 1, Math.floor((s.a + t.a) / 2 * step))].push(s, t); }
+  const strokes = (list, style, w) => { cx.beginPath(); for (let i = 0; i < list.length; i += 2) { cx.moveTo(list[i].x, list[i].y); cx.lineTo(list[i + 1].x, list[i + 1].y); } cx.strokeStyle = style; cx.lineWidth = w; cx.stroke(); };
+  far.forEach((list, i) => strokes(list, `rgba(134,158,214,${(.09 + .36 * (i / (step - 1)) ** 1.6) * (f >= 0 ? .3 : 1)})`, .8));
+  strokes(lit, 'rgba(184,245,208,.75)', 1.3);
+  for (const s of [...S].sort((a, b) => b.z - a.z)) {
+    if (!s.k) continue;
+    const r = Math.max(1.5, s.r * s.k * .6) * 5; if (s.x < -r || s.x > W + r || s.y < -r || s.y > H + r) continue;
+    cx.globalAlpha = on(s.i) ? (f >= 0 ? 1 : s.a) : .16; cx.drawImage(glow[tint(N[s.i])], s.x - r, s.y - r, r * 2, r * 2);
+  }
+  // Nomes: o foco primeiro, depois os mais ligados e mais próximos, sem sobrepor
+  cx.globalCompositeOperation = 'source-over'; cx.textAlign = 'center'; cx.textBaseline = 'top'; cx.lineJoin = 'round';
+  const used = [], min = f >= 0 || zoomK > 2.4 ? 0 : zoomK > 1.4 ? 4 : 8;
+  S.filter(s => s.k && (s.i === f || (N[s.i].n && on(s.i) && near[s.i].size >= min && (f >= 0 || s.a > .5))))
+    .sort((a, b) => (b.i === f) - (a.i === f) || near[b.i].size * b.a - near[a.i].size * a.a).forEach(s => {
+      const y = s.y + Math.max(4, s.r * s.k * .9) + 4; if (s.x < 0 || s.x > W || y < 0 || y > H) return;
+      let text = label(s.i); if (text.length > 34 && s.i !== f) text = text.slice(0, 32) + '…';
+      cx.font = `${s.i === f ? 600 : 500} ${s.i === f ? 14 : 12}px Inter, sans-serif`;
+      const w = cx.measureText(text).width / 2 + 4, x = Math.min(W - w, Math.max(w, s.x)), b = [x - w, y, x + w, y + 16];
+      if (used.some(u => b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1])) return;
+      used.push(b); cx.globalAlpha = f >= 0 ? 1 : Math.max(.6, s.a); cx.strokeStyle = 'rgba(5,7,13,.85)'; cx.lineWidth = 4; cx.strokeText(text, x, y); cx.fillStyle = '#eef1f8'; cx.fillText(text, x, y);
+    });
+}
+
+const el = (tag, text) => { const e = document.createElement(tag); if (text) e.textContent = text; return e; };
+function select(i, go) {
+  const p = $('panel'); sel = i; over = -1; wake(); p.replaceChildren(); p.hidden = i < 0;
+  if (i < 0) { if (follow) { follow = false; for (let k = 0; k < 3; k++) pan[k] = T[k]; } return; }
+  follow = true; if (go) goalZoom = Math.max(goalZoom, 1.9);
+  const all = [...near[i]], named = all.filter(j => N[j].n).sort((a, b) => label(a).localeCompare(label(b), 'pt-BR')), hidden = all.length - named.length;
+  const head = el('header'), close = el('button', 'Fechar'); close.onclick = () => { select(-1); cv.focus({preventScroll: true}); }; head.append(el('h2', label(i)), close);
+  p.append(head, el('p', `${all.length} ${all.length === 1 ? 'ligação' : 'ligações'}${hidden ? `, ${hidden} sem nome` : ''}.`));
+  const ul = el('ul'); named.forEach(j => { const li = el('li'), b = el('button', label(j)); b.onclick = () => select(j, true); li.append(b); ul.append(li); });
+  if (named.length) p.append(ul);
+}
+function mode(plane) {
+  goalFlat = plane ? 1 : 0; $('m2').setAttribute('aria-pressed', plane); $('m3').setAttribute('aria-pressed', !plane); $('spin').disabled = plane; $('spin').style.opacity = plane ? .45 : 1; home();
+}
+function home() { goalZoom = 1; pan.fill(0); select(-1); pan.fill(0); wake(); }
+const zoom = f => { goalZoom = Math.min(9, Math.max(.5, goalZoom * f)); wake(); };
+$('m3').onclick = () => mode(false); $('m2').onclick = () => mode(true); $('fit').onclick = home;
+const setSpin = v => { spin = v; $('spin').setAttribute('aria-pressed', v); }; setSpin(spin); $('spin').onclick = () => setSpin(!spin);
+
+function hit(px, py) {
+  let best = -1, score = 1e9;
+  for (const s of S) { if (!s.k) continue; const d = Math.hypot(s.x - px, s.y - py), r = Math.max(9, s.r * s.k * .9); if (d < r && d + s.z * .01 < score) { score = d + s.z * .01; best = s.i; } }
+  return best;
+}
+function turn(dx, dy) {
+  if (goalFlat) { if (follow) { follow = false; for (let k = 0; k < 3; k++) pan[k] = T[k]; } const u = R2 * 2.1 / zoomK / F; pan[0] -= dx * u; pan[1] -= dy * u; T[0] = pan[0]; T[1] = pan[1]; }
+  else { yaw += dx * .005; pitch = Math.min(1.5, Math.max(-1.5, pitch - dy * .005)); }
+  wake();
+}
+const fingers = new Map(); let moved = 0;
+cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size === 1) moved = 0; };
+cv.onpointermove = e => {
+  const p = [e.clientX, e.clientY], q = fingers.get(e.pointerId);
+  if (!q) { const o = hit(...p); if (o !== over) { over = o; cv.classList.toggle('hot', o >= 0); wake(); } return; }
+  if (fingers.size === 2) { const o = [...fingers].find(([id]) => id !== e.pointerId)[1], a = Math.hypot(q[0] - o[0], q[1] - o[1]); if (a > 0) zoom(Math.hypot(p[0] - o[0], p[1] - o[1]) / a); moved = 99; }
+  else { moved += Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]); if (moved > 4) { over = -1; cv.classList.add('drag'); turn(p[0] - q[0], p[1] - q[1]); } }
+  fingers.set(e.pointerId, p);
+};
+const lift = e => { fingers.delete(e.pointerId); cv.classList.remove('drag'); wake(); };
+cv.onpointerup = e => { const click = moved <= 4 && fingers.size === 1; lift(e); if (click) { $('q').value = ''; select(hit(e.clientX, e.clientY)); } };
+cv.onpointercancel = lift; cv.onpointerleave = () => { if (over >= 0) { over = -1; wake(); } };
+cv.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(-e.deltaY * .0014)); }, {passive: false});
+cv.onkeydown = e => {
+  const k = {ArrowLeft: [-24, 0], ArrowRight: [24, 0], ArrowUp: [0, -24], ArrowDown: [0, 24]}[e.key];
+  if (k) turn(...k); else if (e.key === '+' || e.key === '=') zoom(1.25); else if (e.key === '-') zoom(.8); else if (e.key === 'Escape') select(-1); else return;
+  e.preventDefault();
+};
+
+const named = N.map((_, i) => i).filter(i => N[i].n).sort((a, b) => label(a).localeCompare(label(b), 'pt-BR'));
+$('names').append(...named.map(i => { const o = el('option'); o.value = label(i); return o; }));
+const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function search(partial) {
+  const q = norm($('q').value.trim()); if (!q) return;
+  const i = named.find(i => norm(label(i)) === q) ?? (partial ? named.find(i => norm(label(i)).includes(q)) : undefined);
+  if (i !== undefined) select(i, true);
+  else if (partial) { select(-1); $('panel').hidden = false; $('panel').append(el('h2', 'Nada encontrado'), el('p', 'A busca cobre só as notas e tags com nome.')); }
+}
+$('q').oninput = () => search(false); $('q').onkeydown = e => { if (e.key === 'Enter') search(true); };
+
+new ResizeObserver(() => { const d = Math.min(2, devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; F = Math.min(W * 1.15, H) * .98; cv.width = W * d; cv.height = H * d; wake(); }).observe(cv);
+document.fonts?.ready.then(wake);
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
