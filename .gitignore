@@ -8,3 +8,5 @@ TestResults/
 # Versão completa da página, com detalhes do ambiente: só local
 docs/arquitetura.html
 previa-grafo/
+node_modules/
+tools/grafo/ui/dist/
