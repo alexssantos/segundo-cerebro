@@ -140,9 +140,10 @@ function hit(px, py) {
   for (const s of S) { if (!s.k) continue; const d = Math.hypot(s.x - px, s.y - py), r = Math.max(9, s.r * s.k * .9); if (d < r && d + s.z * .01 < score) { score = d + s.z * .01; best = s.i; } }
   return best;
 }
+// O desenho acompanha o dedo ou o mouse: no 3D vale para o lado da frente, no plano para tudo
 function turn(dx, dy) {
   if (goalFlat) { if (focus?.at) { for (let k = 0; k < 3; k++) pan[k] = T[k]; focus = {...focus, at: null}; } const u = far2() / zoomK / F; pan[0] -= dx * u; pan[1] -= dy * u; T[0] = pan[0]; T[1] = pan[1]; }
-  else { yaw += dx * .005; pitch = Math.min(1.5, Math.max(-1.5, pitch - dy * .005)); }
+  else { yaw -= dx * .005; pitch = Math.min(1.5, Math.max(-1.5, pitch + dy * .005)); }
   wake();
 }
 let moved = 0;
@@ -164,8 +165,9 @@ export function mount(canvas, pick) {
   cv.onpointercancel = lift; cv.onpointerleave = () => { if (over >= 0) { over = -1; wake(); } };
   cv.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(-e.deltaY * .0014)); }, {passive: false});
   cv.onkeydown = e => {
-    const k = {ArrowLeft: [-24, 0], ArrowRight: [24, 0], ArrowUp: [0, -24], ArrowDown: [0, 24]}[e.key];
-    if (k) turn(...k); else if (e.key === '+' || e.key === '=') zoom(1.25); else if (e.key === '-') zoom(.8); else return;
+    const k = {ArrowLeft: [24, 0], ArrowRight: [-24, 0], ArrowUp: [0, 24], ArrowDown: [0, -24]}[e.key];
+    if (k) turn(...k); // as setas movem a câmera, não o desenho
+    else if (e.key === '+' || e.key === '=') zoom(1.25); else if (e.key === '-') zoom(.8); else return;
     e.preventDefault();
   };
   new ResizeObserver(() => { const d = Math.min(2, devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; F = Math.min(W * (W >= 1024 ? .75 : 1.15), H) * .98; cv.width = W * d; cv.height = H * d; wake(); }).observe(cv);
