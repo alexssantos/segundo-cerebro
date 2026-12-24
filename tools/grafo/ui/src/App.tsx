@@ -23,7 +23,7 @@ type Target = { node?: number; area?: number; group?: string }
 const mac = /Mac|iPhone|iPad/.test(navigator.platform)
 const about = full
   ? `${notes.length} notas, todas com nome. Versão completa: só para uso local, não publique.`
-  : `${notes.length} notas de um vault Obsidian. As ${known.length} de tecnologia têm nome; as outras são só pontos de luz.`
+  : `${notes.length} notas de um vault Obsidian. As ${known.length} públicas têm nome; as outras são só pontos de luz.`
 
 function useWide() {
   const query = "(min-width: 1024px)"

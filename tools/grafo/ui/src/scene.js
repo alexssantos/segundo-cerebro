@@ -3,8 +3,9 @@ import { all, areaHeat, areas, frame2, groupIds, HEAT, heatOf, HUE, isTag, L, la
 
 const hex = (c, a) => `rgba(${[1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16))},${a})`;
 const sprite = (size, stops) => { const s = document.createElement('canvas'); s.width = s.height = size; const q = s.getContext('2d'), h = size / 2, d = q.createRadialGradient(h, h, 0, h, h, h); stops.forEach(x => d.addColorStop(...x)); q.fillStyle = d; q.fillRect(0, 0, size, size); return s; };
+// O disco cheio vai até 1/5 da imagem, o raio do ponto; daí em diante é brilho, fraco para não esconder a diferença de tamanho
 const star = {}, cloud = {};
-[...HUE, REST, OFF, ...HEAT.map(h => h.c)].forEach(c => { const k = c === OFF ? .5 : 1; star[c] = sprite(96, [[0, c === OFF ? '#c8cdde' : '#fff'], [.13, hex(c, 1)], [.23, hex(c, .5 * k)], [.55, hex(c, .13 * k)], [1, hex(c, 0)]]); cloud[c] = sprite(256, [[0, hex(c, .3)], [.5, hex(c, .13)], [1, hex(c, 0)]]); });
+[...HUE, REST, OFF, ...HEAT.map(h => h.c)].forEach(c => { const k = c === OFF ? .5 : 1; star[c] = sprite(192, [[0, c === OFF ? '#a4aac0' : '#fff'], [.14, hex(c, k === 1 ? 1 : .75)], [.2, hex(c, k === 1 ? 1 : .75)], [.225, hex(c, .32 * k)], [.55, hex(c, .08 * k)], [1, hex(c, 0)]]); cloud[c] = sprite(256, [[0, hex(c, .3)], [.5, hex(c, .13)], [1, hex(c, 0)]]); });
 // Estrelas de fundo, muito distantes: só giram com a câmera
 const sky = Array.from({length: 420}, (_, i) => { const c = 1 - 2 * ((i + .5) / 420), a = i * 2.39996 + Math.sin(i * 12.9) * .9, s = Math.sqrt(1 - c * c); return [s * Math.cos(a), c, s * Math.sin(a), .12 + Math.abs(Math.sin(i * 78.2)) * .4]; });
 
@@ -15,8 +16,8 @@ const glide = (value, to, seconds) => animate(value, to, calm ? {duration: 0} : 
 let W = 1, H = 1, F = 1, flat = 0, goalFlat = 0, heat = 0, pace = 0, yaw = .5, pitch = -.25, spin = !calm, over = -1, focus = null, shift = 0, goalShift = 0, rise = 0, goalRise = 0, cv, cx, onPick = () => {};
 let zoomK = 1, goalZoom = 1; const T = [0, 0, 0], pan = [0, 0, 0];
 const pos = (i, k) => P3[i * 3 + k] + (P2[i * 3 + k] - P3[i * 3 + k]) * flat;
-// Tamanho pelos links: na nota, com outras notas; na tag, com as notas que a usam. A raiz faz a área do ponto acompanhar o número.
-const S = N.map((n, i) => ({i, x: 0, y: 0, z: 0, k: 0, r: 2.4 + Math.min(12, Math.sqrt(notesOf(i).length) * 2.2)}));
+// Tamanho pelos links: na nota, com outras notas; na tag, com as notas que a usam. O expoente deixa clara a diferença entre pouco e muito citado.
+const S = N.map((n, i) => ({i, x: 0, y: 0, z: 0, k: 0, r: 1.8 + Math.min(26, notesOf(i).length ** .7 * 2.5)}));
 const mids = areas.map(a => {
   const ids = all.filter(i => zone[i] === a.i && near[i].size), m = P => [0, 1, 2].map(k => ids.reduce((s, i) => s + P[i * 3 + k], 0) / Math.max(1, ids.length));
   const spread = (P, c) => Math.sqrt(ids.reduce((s, i) => s + (P[i * 3] - c[0]) ** 2 + (P[i * 3 + 1] - c[1]) ** 2 + (P[i * 3 + 2] - c[2]) ** 2, 0) / Math.max(1, ids.length));
@@ -105,15 +106,17 @@ function paint() {
   const box = l => { const w = measure(l.text, l.font) / 2 + (l.dot ? 12 : 4), px = Math.min(W - w, Math.max(w, l.x)); return [px - w, l.y - 2, px + w, l.y + l.size + 4]; };
   const put = (key, x, y, alpha, look) => {
     const old = names.get(key), l = Object.assign(old || {a: 0}, look, {x, y}), b = box(l), m = old?.a > .3 ? 5 : 0;
-    if (used.some(u => b[0] + m < u[2] && b[2] - m > u[0] && b[1] + m < u[3] && b[3] - m > u[1])) return;
-    used.push(b); l.goal = alpha; if (!old) names.set(key, l);
+    if (used.some(u => b[0] + m < u[2] && b[2] - m > u[0] && b[1] + m < u[3] && b[3] - m > u[1])) return false;
+    used.push(b); l.goal = alpha; if (!old) names.set(key, l); return true;
   };
   const shown = k => names.get(k)?.a > .3 ? 1.35 : 1, under = s => s.y + Math.max(4, s.r * s.k * .9) + 4;
-  const above = c => c.y - mix(c.m.r3, c.m.r2) * c.k * .95 - 14;
+  // O nome da área fica acima dela; se bater em outro, vai para baixo
+  const reach = c => mix(c.m.r3, c.m.r2) * c.k * .95, SIDES = {a: c => c.y - reach(c) - 14, b: c => c.y + reach(c) - 6};
+  const sides = c => (shown('b' + c.m.a.i) > 1 ? ['b', 'a'] : ['a', 'b']);
   // Primeiro o nome das áreas, depois o das notas mais ligadas, sem sobrepor
-  centers.forEach(c => { const l = names.get('a' + c.m.a.i); if (l) { l.x = c.x; l.y = above(c); l.dot = lerp(c.m.a.c, c.m.heat, heat); } });
+  centers.forEach(c => { for (const side in SIDES) { const l = names.get(side + c.m.a.i); if (l) { l.x = c.x; l.y = SIDES[side](c); l.dot = lerp(c.m.a.c, c.m.heat, heat); } } });
   names.forEach(l => { if (l.i !== undefined && S[l.i].k) { l.x = S[l.i].x; l.y = under(S[l.i]); } });
-  if (over < 0 && zoomK < 2.6) centers.sort((a, b) => a.z / shown('a' + a.m.a.i) - b.z / shown('a' + b.m.a.i)).forEach(c => { if (!f || f.area === c.m.a.i) put('a' + c.m.a.i, c.x, above(c), 1, {text: c.m.a.n, font: '600 17px "Geist Variable", sans-serif', size: 17, dot: lerp(c.m.a.c, c.m.heat, heat)}); });
+  if (over < 0 && zoomK < 2.6) centers.sort((a, b) => a.z / shown(sides(a)[0] + a.m.a.i) - b.z / shown(sides(b)[0] + b.m.a.i)).forEach(c => { if (!f || f.area === c.m.a.i) sides(c).some(side => put(side + c.m.a.i, c.x, SIDES[side](c), 1, {text: c.m.a.n, font: '600 17px "Geist Variable", sans-serif', size: 17, dot: lerp(c.m.a.c, c.m.heat, heat)})); });
   const min = f || zoomK > 2.4 ? 0 : zoomK > 1.5 ? 5 : 16, rank = s => near[s.i].size * s.a * shown(s.i);
   // Na troca entre 3D e plano só ficam os nomes das áreas; os das notas voltam na chegada
   if (still) S.filter(s => s.k && (s.i === f?.i || (N[s.i].n && on(s.i) && near[s.i].size >= min && (f || (s.a > (shown(s.i) > 1 ? .42 : .5) && !isTag(s.i))))))
