@@ -9,7 +9,7 @@ export const sortBy = (list, f) => list.map(i => [i, f(i)]).filter(x => x[1] > 0
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 // Áreas: cor fixa por área; -1 é "outras", -2 é o que não tem nome. A tag herda a área onde mais aparece.
-export const HUE = ['#338ced', '#e76624', '#00a888', '#e24d8b', '#0aac23', '#9887ef', '#eb6263', '#d28e05'], REST = '#a9b1c7', OFF = '#8b91a6';
+export const HUE = ['#338ced', '#e76624', '#00a888', '#e24d8b', '#a855f7', '#0aac23', '#eb6263', '#d28e05'], REST = '#a9b1c7', OFF = '#8b91a6';
 export const areas = D.areas.map((n, i) => ({n, i, c: HUE[i]})).filter(a => a.n);
 export const zone = N.map(n => !n.n ? -2 : n.g === 't' ? -1 : n.a);
 all.filter(i => isTag(i) && N[i].n).forEach(i => {
@@ -111,7 +111,7 @@ export function view(t) {
     const talks = [...cross].filter(([k]) => k.split(',').includes(String(a.i))).sort((x, y) => y[1] - x[1]).map(([k, n]) => {
       const o = areas.find(z => z.i === +k.split(',').find(z => +z !== a.i)); return {key: 'a' + o.i, label: o.n, value: n, color: o.c, heat: warmth(warmthOf(o.i)), target: {area: o.i}};
     });
-    return {title: a.n, color: a.c, heat: warmth(warmthOf(a.i)), badge: 'Área', text: `${plural(list.length, 'nota', 'notas')} e ${plural(inner, 'ligação', 'ligações')} entre elas` + (dated ? `. Metade foi alterada ${ago(warmthOf(a.i))} ou depois` : ''), blocks: filled([
+    return {title: a.n, color: a.c, heat: warmth(warmthOf(a.i)), badge: 'Área', text: `${plural(list.length, 'nota', 'notas')} e ${plural(inner, 'ligação', 'ligações')} entre elas` + (dated ? `. Metade foi alterada ${ago(warmthOf(a.i))}${warmthOf(a.i) >= 1 ? ' ou depois' : ''}` : ''), blocks: filled([
       block('Assuntos principais', sortBy(tags, uses).slice(0, 6).map(([i, n]) => row(i, n)), 'Tags, por número de notas'),
       block('Notas mais ligadas', sortBy(list.filter(i => !isIndex(i)), i => notesOf(i).length).slice(0, 6).map(([i, n]) => row(i, n))),
       block('Conversa com', talks, 'Ligações com outras áreas'), block('Pedem atenção', full ? attention(a.i) : [])])};

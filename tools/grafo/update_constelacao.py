@@ -81,16 +81,21 @@ def area_label(folder: str) -> str:
 
 
 def find_areas(notes: list[str], first: tuple[str, ...], neutral: set[str]) -> list[str]:
-    """Pastas que ganham cor: subpastas da raiz com notas suficientes ou, sem nenhuma, a própria raiz."""
-    sub = Counter("/".join(p.split("/")[:2]) for p in notes if p.count("/") >= 2)
-    root = Counter(p.split("/")[0] for p in notes if "/" in p)
+    """Pastas que ganham cor: subpastas da raiz com notas suficientes ou, sem nenhuma, a própria raiz.
+
+    Uma pasta pública mais funda, como a de um projeto, é sempre uma área, com qualquer número de notas.
+    """
+    own = {f.rstrip("/") for f in first if f.count("/") >= 3 and any(p.startswith(f) for p in notes)}
+    rest = [p for p in notes if not p.startswith(tuple(f + "/" for f in own))]
+    sub = Counter("/".join(p.split("/")[:2]) for p in rest if p.count("/") >= 2)
+    root = Counter(p.split("/")[0] for p in rest if "/" in p)
     found = {f: n for f, n in sub.items() if n >= AREA_MIN}
     for folder, n in root.items():
         if n >= AREA_MIN and not any(f.startswith(folder + "/") for f in found):
             found[folder] = n
-    biggest = sorted((f for f in found if f not in neutral), key=lambda f: -found[f])[:AREA_MAX]
+    biggest = sorted(own) + sorted((f for f in found if f not in neutral), key=lambda f: -found[f])[:AREA_MAX - len(own)]
     # As áreas públicas vêm primeiro, para terem a mesma cor nas duas versões.
-    return sorted(biggest, key=lambda f: (not (f + "/").startswith(first), f))
+    return sorted(biggest, key=lambda f: (not (f + "/").startswith(first), f in own, f))
 
 
 def published_names(page: str) -> set[str]:
@@ -184,8 +189,9 @@ def main() -> None:
     areas = find_areas(notes, prefixes, {f.strip("/") for f in args.sem_cor})
 
     def area_of(path: str) -> int:
-        return next((i for i, f in enumerate(areas) if path.startswith(f + "/")), -1)
-
+        # Uma área pode ficar dentro de outra; vale a pasta mais específica
+        inside = [i for i, f in enumerate(areas) if path.startswith(f + "/")]
+        return max(inside, key=lambda i: len(areas[i]), default=-1)
 
     by_path = {p.removesuffix(".md").lower(): p for p in notes}
     by_name = defaultdict(list)

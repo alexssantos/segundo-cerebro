@@ -20,7 +20,7 @@ Revise a lista de nomes antes de publicar.
 
 Para atualizar sozinha a cada push do vault, um workflow no repositório do vault roda o mesmo script com `--aprovados`, que recebe a página já publicada. Nome que ainda não está nela sai como ponto sem nome e vai para `--pendentes`; [`aprovar_nomes.py`](tools/grafo/aprovar_nomes.py) mantém essa lista em uma issue do repositório privado, e só o que for marcado lá é publicado.
 
-Cada pasta com 10 notas ou mais vira uma área com cor própria (`--sem-cor "<pasta>"` deixa uma de fora). Com `--completo`, todas as notas saem com nome: é só para uso local, e o script se recusa a gravar essa versão em um arquivo que o git possa versionar.
+`--publico` pode ser repetido. Cada pasta com 10 notas ou mais vira uma área com cor própria (`--sem-cor "<pasta>"` deixa uma de fora); uma pasta pública mais funda, como a de um projeto, vira área com qualquer número de notas. Com `--completo`, todas as notas saem com nome: é só para uso local, e o script se recusa a gravar essa versão em um arquivo que o git possa versionar.
 
 O tamanho do ponto acompanha os links: na nota, com outras notas; na tag, com as notas que a usam. A distância vem das ligações e da área, não do conteúdo: ligação dentro da mesma área puxa mais que entre áreas, e todos os pontos se repelem.
 
