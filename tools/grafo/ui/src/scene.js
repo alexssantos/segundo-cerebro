@@ -1,5 +1,5 @@
 import { animate, motionValue } from 'motion';
-import { all, areaHeat, areas, groupIds, HEAT, heatOf, HUE, isTag, L, label, N, near, notesOf, OFF, P2, P3, paintOf, R2, R3, REST, zone } from './graph.js';
+import { all, areaHeat, areas, frame2, groupIds, HEAT, heatOf, HUE, isTag, L, label, N, near, notesOf, OFF, P2, P3, paintOf, R2, R3, REST, zone } from './graph.js';
 
 const hex = (c, a) => `rgba(${[1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16))},${a})`;
 const sprite = (size, stops) => { const s = document.createElement('canvas'); s.width = s.height = size; const q = s.getContext('2d'), h = size / 2, d = q.createRadialGradient(h, h, 0, h, h, h); stops.forEach(x => d.addColorStop(...x)); q.fillStyle = d; q.fillRect(0, 0, size, size); return s; };
@@ -23,10 +23,15 @@ const mids = areas.map(a => {
   const c3 = m(P3), c2 = m(P2); return {a, heat: areaHeat(a.i), c3, c2, r3: spread(P3, c3), r2: spread(P2, c2)};
 });
 const mix = (a, b) => a + (b - a) * flat;
+// Espaço que a barra, os painéis e a legenda deixam livre; no plano, o desenho inteiro cabe nele
+let room = {side: 0, top: 0, bottom: 0, lift: 0}, rise3 = 0;
+const far2 = () => F / Math.min(Math.max(80, W - room.side) / 2 / frame2[0].half, Math.max(80, H - room.top - room.bottom) / 2 / frame2[1].half);
+const center = () => { goalRise = goalFlat ? (room.bottom - room.top) / 2 + room.lift : rise3; };
+const recenter = () => { for (let k = 0; k < 3; k++) pan[k] = goalFlat && k < 2 ? frame2[k].mid : 0; };
 
 let lens;
 function project() {
-  const R = mix(R3, R2), dist = R * 2.1 / zoomK, y = yaw * (1 - flat), q = pitch * (1 - flat), cy = Math.cos(y), sy = Math.sin(y), cq = Math.cos(q), sq = Math.sin(q);
+  const R = mix(R3, R2), dist = mix(R3 * 2.1, far2()) / zoomK, y = yaw * (1 - flat), q = pitch * (1 - flat), cy = Math.cos(y), sy = Math.sin(y), cq = Math.cos(q), sq = Math.sin(q);
   lens = (a, b, c, out) => {
     const x = a - T[0], h = b - T[1], d = c - T[2], x1 = x * cy + d * sy, d1 = d * cy - x * sy, y1 = h * cq - d1 * sq, z = h * sq + d1 * cq + dist;
     out.z = z; out.k = z > R * .06 ? F / z : 0; out.x = W / 2 + shift + x1 * out.k; out.y = H / 2 - rise + y1 * out.k;
@@ -133,7 +138,7 @@ function hit(px, py) {
   return best;
 }
 function turn(dx, dy) {
-  if (goalFlat) { if (focus?.at) { for (let k = 0; k < 3; k++) pan[k] = T[k]; focus = {...focus, at: null}; } const u = R2 * 2.1 / zoomK / F; pan[0] -= dx * u; pan[1] -= dy * u; T[0] = pan[0]; T[1] = pan[1]; }
+  if (goalFlat) { if (focus?.at) { for (let k = 0; k < 3; k++) pan[k] = T[k]; focus = {...focus, at: null}; } const u = far2() / zoomK / F; pan[0] -= dx * u; pan[1] -= dy * u; T[0] = pan[0]; T[1] = pan[1]; }
   else { yaw += dx * .005; pitch = Math.min(1.5, Math.max(-1.5, pitch - dy * .005)); }
   wake();
 }
@@ -174,14 +179,14 @@ export function aim(t, go) {
   wake();
 }
 export function release() { if (focus?.at) for (let k = 0; k < 3; k++) pan[k] = T[k]; focus = null; over = -1; wake(); }
-export function home() { release(); goalZoom = 1; pan.fill(0); }
+export function home() { release(); goalZoom = 1; recenter(); }
 export function setPlane(v) {
   // Tira as voltas completas que o giro acumulou: a imagem é a mesma, mas não há o que desenrolar na troca
   if (!flat) yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw)); else if (flat === 1) { yaw = .5; pitch = -.25; }
-  goalFlat = v ? 1 : 0; home(); glide(morph, goalFlat, 1.4);
+  goalFlat = v ? 1 : 0; center(); home(); glide(morph, goalFlat, 1.4);
 }
 // Troca as cores das áreas pelas da atividade, e de volta
 export function setHeat(v) { glide(warm, v ? 1 : 0, .6); wake(); }
 export function setSpin(v) { spin = v; wake(); }
 // Desvia o centro para o espaço que os painéis deixam livre
-export function setCenter(x, y) { goalShift = x; goalRise = y; wake(); }
+export function setCenter(x, y, free) { goalShift = x; rise3 = y; room = free; center(); wake(); }
