@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
-import { ArrowUpRightIcon, MaximizeIcon, PanelLeftIcon, Rotate3dIcon, SearchIcon, XIcon } from "lucide-react"
+import { ArrowUpRightIcon, ChevronUpIcon, InfoIcon, LocateFixedIcon, MaximizeIcon, MinimizeIcon, PanelLeftIcon, Rotate3dIcon, SearchIcon, SlidersHorizontalIcon, XIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer"
 import { Kbd, KbdGroup } from "@/components/ui/kbd"
+import { Popover, PopoverContent, PopoverDescription, PopoverTrigger } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -37,10 +38,23 @@ function useWide() {
   return wide
 }
 
-function Hint({ text, children }: { text: string; children: ReactNode }) {
+// O iPhone não deixa uma página ocupar a tela inteira; lá o botão não aparece
+const canFill = document.fullscreenEnabled
+function useFullscreen() {
+  const [on, setOn] = useState(() => !!document.fullscreenElement)
+  useEffect(() => {
+    const update = () => setOn(!!document.fullscreenElement)
+    document.addEventListener("fullscreenchange", update)
+    return () => document.removeEventListener("fullscreenchange", update)
+  }, [])
+  const toggle = () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}) }
+  return [on, toggle] as const
+}
+
+function Hint({ text, className, children }: { text: string; className?: string; children: ReactNode }) {
   return (
     <Tooltip>
-      <TooltipTrigger asChild><span className="inline-flex">{children}</span></TooltipTrigger>
+      <TooltipTrigger asChild><span className={cn("inline-flex", className)}>{children}</span></TooltipTrigger>
       <TooltipContent side="bottom">{text}</TooltipContent>
     </Tooltip>
   )
@@ -83,6 +97,8 @@ export default function App() {
   const toolbar = useRef<HTMLDivElement>(null)
   const [target, setTarget] = useState<Target | null>(null)
   const [panel, setPanel] = useState(wide)
+  const [menu, setMenu] = useState(true)
+  const [filled, fill] = useFullscreen()
   const [searching, setSearching] = useState(false)
   const [plane, setPlane] = useState(false)
   const [spin, setSpin] = useState(scene.startsTurning)
@@ -141,10 +157,17 @@ export default function App() {
       />
 
       <div className="pointer-events-none fixed inset-0 flex flex-col gap-3 p-3 lg:flex-row lg:justify-between lg:p-4">
-        <Card className="gap-3 py-3 max-lg:bg-transparent max-lg:py-0 max-lg:ring-0 lg:pointer-events-auto lg:w-80 lg:max-h-full lg:self-start lg:bg-card/90 lg:py-4 lg:backdrop-blur-md">
+        <Card className="gap-3 py-3 max-lg:bg-transparent max-lg:py-0 max-lg:ring-0 lg:pointer-events-auto lg:w-80 lg:shrink-0 lg:max-h-full lg:self-start lg:bg-card/90 lg:py-4 lg:backdrop-blur-md">
           <CardHeader className="max-lg:px-1">
-            <CardTitle><h1>Constelação do segundo cérebro</h1></CardTitle>
-            {(wide || !(panel || detail)) && <CardDescription>{about}</CardDescription>}
+            <CardTitle className="flex min-h-7 items-center gap-1">
+              <h1>Constelação do segundo cérebro</h1>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="ghost" size="icon-sm" aria-label="Sobre esta página" className="pointer-events-auto relative text-muted-foreground max-lg:after:absolute max-lg:after:-inset-2"><InfoIcon /></Button>
+                </PopoverTrigger>
+                <PopoverContent collisionPadding={12}><PopoverDescription>{about}</PopoverDescription></PopoverContent>
+              </Popover>
+            </CardTitle>
             {!full && (
               <Button asChild variant="link" size="sm" className="pointer-events-auto w-fit px-0 has-[>svg]:px-0">
                 <a href="../">Ver a arquitetura <ArrowUpRightIcon /></a>
@@ -155,10 +178,11 @@ export default function App() {
         </Card>
 
         <div className="flex flex-col gap-3 lg:min-h-0 lg:items-end">
-          <div ref={toolbar} role="toolbar" aria-label="Controles do gráfico" className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-xl border bg-card/90 p-1 backdrop-blur-md max-lg:self-start max-sm:self-stretch">
-            <Button variant="outline" onClick={() => setSearching(true)} className="w-60 justify-start lg:max-xl:w-36 font-normal text-muted-foreground max-sm:h-10 max-sm:w-full">
-              <SearchIcon /> <span>Buscar<span className="lg:max-xl:hidden"> nota ou tag</span></span>
-              <KbdGroup className="ml-auto max-sm:hidden"><Kbd>{mac ? "⌘" : "Ctrl"}</Kbd><Kbd>K</Kbd></KbdGroup>
+          <div ref={toolbar} role="toolbar" aria-label="Controles do gráfico" className={cn("pointer-events-auto flex flex-wrap items-center gap-1 rounded-xl border bg-card/90 p-1 backdrop-blur-md", menu ? "max-lg:self-start max-sm:self-stretch" : "max-lg:absolute max-lg:top-3 max-lg:right-3")}>
+            {menu && <>
+            <Button variant="outline" onClick={() => setSearching(true)} className="w-60 justify-start sm:max-xl:w-36 lg:max-xl:w-auto font-normal text-muted-foreground max-sm:-order-2 max-sm:h-10 max-sm:w-auto max-sm:flex-1">
+              <SearchIcon /> <span>Buscar<span className="sm:max-xl:hidden"> nota ou tag</span></span>
+              <KbdGroup className="ml-auto max-sm:hidden lg:max-xl:hidden"><Kbd>{mac ? "⌘" : "Ctrl"}</Kbd><Kbd>K</Kbd></KbdGroup>
             </Button>
             <Toggle pressed={panel} onPressedChange={(v) => { setPanel(v); if (v && !wide) close() }} className="max-sm:h-10">
               <PanelLeftIcon /> Destaques
@@ -184,7 +208,18 @@ export default function App() {
               </Toggle>
             </Hint>
             <Hint text="Ver tudo">
-              <Button variant="ghost" size="icon" aria-label="Ver tudo" onClick={reset} className="max-sm:size-10"><MaximizeIcon /></Button>
+              <Button variant="ghost" size="icon" aria-label="Ver tudo" onClick={reset} className="max-sm:size-10"><LocateFixedIcon /></Button>
+            </Hint>
+            {canFill && (
+              <Hint text={filled ? "Sair da tela cheia" : "Tela cheia"}>
+                <Button variant="ghost" size="icon" aria-label={filled ? "Sair da tela cheia" : "Tela cheia"} onClick={fill} className="max-sm:size-10">{filled ? <MinimizeIcon /> : <MaximizeIcon />}</Button>
+              </Hint>
+            )}
+            <i aria-hidden className="-order-1 basis-full sm:hidden" />
+            </>}
+            {/* O mesmo botão recolhe e expande, para o foco do teclado não se perder */}
+            <Hint text={menu ? "Recolher menu" : "Expandir menu"} className={menu ? "max-sm:-order-2" : undefined}>
+              <Button variant="ghost" size="icon" aria-label={menu ? "Recolher menu" : "Expandir menu"} aria-expanded={menu} onClick={() => setMenu(!menu)} className="aria-expanded:bg-transparent max-lg:size-10 dark:hover:bg-muted/50">{menu ? <ChevronUpIcon /> : <SlidersHorizontalIcon />}</Button>
             </Hint>
           </div>
 
